@@ -1,0 +1,3167 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<title>출장 보고 톡</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#17A169">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  :root {
+    --ground: #F6F7F9;
+    --card: #FFFFFF;
+    --fill: #EEF0F3;
+    --fill-hover: #E5E8EC;
+    --text: #111214;
+    --quiet: #6B7078;
+    --faint: #9AA0A8;
+    --key: #111214;
+    --on-key: #FFFFFF;
+    --green: #18864B;
+    --green-bg: #E7F6ED;
+    --amber: #B25E09;
+    --amber-bg: #FEF3E2;
+    --red: #C93232;
+    --red-bg: #FDECEC;
+    --radius-card: 20px;
+    --radius-part: 12px;
+    --shadow-sheet: 0 8px 28px rgb(0 0 0 / .14);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #101114;
+      --card: #1B1D22;
+      --fill: rgb(255 255 255 / .08);
+      --fill-hover: rgb(255 255 255 / .13);
+      --text: #F4F5F7;
+      --quiet: #B6BAC4;
+      --faint: #7E8490;
+      --key: #F4F5F7;
+      --on-key: #111214;
+      --green: #4ADE80;
+      --green-bg: rgb(74 222 128 / .14);
+      --amber: #FBBF24;
+      --amber-bg: rgb(251 191 36 / .14);
+      --red: #F87171;
+      --red-bg: rgb(248 113 113 / .14);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--ground);
+    color: var(--text);
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button, input, textarea, select {
+    font: inherit;
+    color: inherit;
+    appearance: none;
+    -webkit-appearance: none;
+    border: none;
+    background: none;
+    outline: none;
+  }
+  button {
+    cursor: pointer;
+    transition: transform 120ms ease-out, opacity 120ms ease-out;
+  }
+  button:active {
+    transform: scale(.97);
+  }
+
+  .glyph {
+    width: 20px;
+    height: 20px;
+    display: block;
+    flex-shrink: 0;
+  }
+
+  /* App Shell */
+  .app {
+    display: flex;
+    height: 100dvh;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  .pane-rooms {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--ground);
+    min-width: 0;
+  }
+
+  .pane-chat {
+    width: 100%;
+    height: 100%;
+    display: none;
+    flex-direction: column;
+    background: var(--ground);
+    min-width: 0;
+  }
+
+  .app.in-chat .pane-rooms { display: none; }
+  .app.in-chat .pane-chat { display: flex; }
+
+  @media (min-width: 768px) {
+    .pane-rooms {
+      width: 340px;
+      flex-shrink: 0;
+      display: flex !important;
+      padding-right: 4px;
+    }
+    .pane-chat {
+      flex: 1;
+      display: flex !important;
+    }
+    .btn-back-mobile { display: none !important; }
+  }
+
+  /* Headers */
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 16px 10px;
+    flex-shrink: 0;
+  }
+  .top-bar-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+  .page-title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+  .chat-title-wrap {
+    min-width: 0;
+    flex: 1;
+  }
+  .chat-title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .chat-sub {
+    font-size: 12px;
+    color: var(--quiet);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+  }
+
+  .icon-btn {
+    min-width: 44px;
+    height: 44px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: var(--card);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .icon-btn.primary {
+    background: var(--key);
+    color: var(--on-key);
+  }
+  .icon-btn.ghost {
+    background: var(--fill);
+  }
+
+  /* Filter row */
+  .filter-row {
+    display: flex;
+    gap: 8px;
+    padding: 4px 16px 12px;
+    flex-shrink: 0;
+  }
+  .pill {
+    min-height: 36px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: var(--fill);
+    color: var(--quiet);
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .pill.active {
+    background: var(--key);
+    color: var(--on-key);
+  }
+
+  /* Room list */
+  .rooms-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 16px calc(24px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .room-card {
+    width: 100%;
+    text-align: left;
+    background: var(--card);
+    border-radius: var(--radius-card);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .room-card.selected {
+    box-shadow: inset 0 0 0 2px var(--key);
+  }
+  .room-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .room-name {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  .room-time {
+    font-size: 12px;
+    color: var(--faint);
+    flex-shrink: 0;
+    padding-top: 2px;
+  }
+  .room-preview {
+    font-size: 14px;
+    color: var(--quiet);
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .room-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 2px;
+  }
+  .member-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tag {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--fill);
+    color: var(--quiet);
+  }
+  .tag.done {
+    background: var(--green-bg);
+    color: var(--green);
+  }
+  .count-badge {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--quiet);
+  }
+
+  /* Sender selector strip */
+  .sender-strip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 16px 10px;
+    overflow-x: auto;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .sender-strip::-webkit-scrollbar { display: none; }
+  .sender-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--quiet);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .sender-chip {
+    min-height: 36px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--quiet);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .sender-chip.active {
+    background: var(--key);
+    color: var(--on-key);
+  }
+
+  /* Chat messages */
+  .chat-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 16px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
+  .date-divider {
+    align-self: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--quiet);
+    background: var(--fill);
+    padding: 4px 12px;
+    border-radius: 999px;
+    margin: 6px 0;
+  }
+  .msg-row {
+    display: flex;
+    flex-direction: column;
+    max-width: 84%;
+    gap: 4px;
+  }
+  .msg-row.mine {
+    align-self: flex-end;
+    align-items: flex-end;
+  }
+  .msg-row.other {
+    align-self: flex-start;
+    align-items: flex-start;
+  }
+  .msg-sender {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--quiet);
+    padding: 0 4px;
+  }
+  .msg-bubble-wrap {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .msg-row.mine .msg-bubble-wrap {
+    flex-direction: row-reverse;
+  }
+  .msg-bubble {
+    background: var(--card);
+    color: var(--text);
+    padding: 11px 14px;
+    border-radius: 18px;
+    font-size: 15px;
+    line-height: 1.48;
+    white-space: pre-wrap;
+    text-align: left;
+  }
+  .msg-row.mine .msg-bubble {
+    background: var(--key);
+    color: var(--on-key);
+  }
+  .msg-time {
+    font-size: 11px;
+    color: var(--faint);
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding-bottom: 2px;
+  }
+  .msg-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 2px;
+  }
+  .msg-act-btn {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--quiet);
+    background: var(--fill);
+    padding: 5px 10px;
+    border-radius: 999px;
+    min-height: 30px;
+  }
+  .msg-act-btn.danger {
+    color: var(--red);
+    background: var(--red-bg);
+  }
+
+  /* Summary dashboard bar */
+  .summary-bar {
+    background: var(--card);
+    border-bottom: 1px solid var(--fill);
+    padding: 8px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .summary-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .summary-steps {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .step-pill {
+    min-height: 28px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: var(--fill);
+    color: var(--quiet);
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .step-pill.done {
+    background: var(--key);
+    color: var(--on-key);
+  }
+  .summary-toggle {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--quiet);
+    padding: 4px 8px;
+    border-radius: 8px;
+    background: var(--fill);
+    flex-shrink: 0;
+  }
+  .summary-brief {
+    font-size: 12px;
+    color: var(--quiet);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .summary-grid {
+    display: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding-top: 2px;
+  }
+  .summary-bar.expanded .summary-grid {
+    display: grid;
+  }
+  .summary-bar.expanded .summary-brief {
+    display: none;
+  }
+  .summary-cell {
+    background: var(--fill);
+    border-radius: 10px;
+    padding: 7px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .summary-k {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--quiet);
+  }
+  .summary-v {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Composer area */
+  .composer-dock {
+    background: var(--card);
+    border-top-left-radius: 20px;
+    border-top-right-radius: 20px;
+    padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .tpl-strip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 2px 0;
+    min-width: 0;
+  }
+  .tpl-strip::-webkit-scrollbar { display: none; }
+  .tpl-chip {
+    min-height: 36px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--fill);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .tpl-chip.active {
+    background: var(--key);
+    color: var(--on-key);
+  }
+  .tpl-chip.manage {
+    color: var(--quiet);
+  }
+
+  /* Placeholder quick-fill bar */
+  .slot-bar {
+    background: var(--fill);
+    border-radius: var(--radius-part);
+    padding: 10px 12px;
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .slot-bar.open { display: flex; }
+  .slot-bar-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--quiet);
+  }
+  .slot-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .slot-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--card);
+    border-radius: 10px;
+    padding: 6px 10px;
+    flex: 1 1 130px;
+    min-width: 0;
+  }
+  .slot-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--quiet);
+    white-space: nowrap;
+  }
+  .slot-input {
+    width: 100%;
+    min-width: 44px;
+    font-size: 14px;
+    font-weight: 600;
+    background: transparent;
+    padding: 2px 0;
+  }
+  .slot-input:focus {
+    color: var(--key);
+  }
+  .step-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--fill);
+    font-weight: 700;
+    font-size: 15px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .input-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  .msg-input {
+    flex: 1;
+    min-height: 44px;
+    max-height: 132px;
+    padding: 11px 14px;
+    border-radius: 16px;
+    background: var(--fill);
+    font-size: 15px;
+    line-height: 1.4;
+    resize: none;
+  }
+  .msg-input:focus {
+    box-shadow: inset 0 0 0 2px var(--key);
+  }
+  .send-btn {
+    min-width: 56px;
+    height: 44px;
+    padding: 0 16px;
+    border-radius: 16px;
+    background: var(--key);
+    color: var(--on-key);
+    font-size: 14px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .send-btn:disabled {
+    opacity: .35;
+  }
+
+  /* Empty state */
+  .empty-box {
+    margin: auto;
+    text-align: center;
+    padding: 32px 20px;
+    color: var(--quiet);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* Modal Sheet */
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgb(0 0 0 / .42);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 50;
+    padding: 12px;
+  }
+  .backdrop.open { display: flex; }
+  @media (min-width: 768px) {
+    .backdrop { align-items: center; }
+  }
+  .sheet {
+    width: 100%;
+    max-width: 480px;
+    max-height: 86dvh;
+    overflow-y: auto;
+    background: var(--card);
+    border-radius: 24px;
+    padding: 20px 18px calc(20px + env(safe-area-inset-bottom));
+    box-shadow: var(--shadow-sheet);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .sheet-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .field-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--quiet);
+  }
+  .field-control {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 14px;
+    border-radius: var(--radius-part);
+    background: var(--fill);
+    font-size: 15px;
+  }
+  .field-control:focus {
+    box-shadow: inset 0 0 0 2px var(--key);
+  }
+  textarea.field-control {
+    min-height: 92px;
+    resize: vertical;
+    line-height: 1.45;
+  }
+  .helper-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .helper-btn {
+    min-height: 34px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--fill);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .sub-section {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    margin-top: 4px;
+    padding-top: 8px;
+    border-top: 1px solid var(--fill);
+  }
+  .choice-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .choice-chip {
+    min-height: 38px;
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: var(--fill);
+    color: var(--quiet);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .choice-chip.active {
+    background: var(--key);
+    color: var(--on-key);
+  }
+  .inline-2col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .nrs-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .nrs-quick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .nrs-btn {
+    min-width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: var(--fill);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--quiet);
+  }
+  .nrs-btn.active {
+    background: var(--key);
+    color: var(--on-key);
+  }
+  .sheet-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  .sheet-btn {
+    flex: 1;
+    min-height: 46px;
+    border-radius: 14px;
+    background: var(--fill);
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .sheet-btn.primary {
+    background: var(--key);
+    color: var(--on-key);
+  }
+  .sheet-btn.danger {
+    background: var(--red-bg);
+    color: var(--red);
+  }
+
+  /* Template manage list inside sheet */
+  .tpl-manage-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .tpl-manage-item {
+    background: var(--fill);
+    border-radius: var(--radius-part);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .tpl-manage-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .tpl-manage-name {
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .tpl-manage-body {
+    font-size: 13px;
+    color: var(--quiet);
+    line-height: 1.4;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(84px + env(safe-area-inset-bottom));
+    transform: translateX(-50%) translateY(12px);
+    background: var(--key);
+    color: var(--on-key);
+    padding: 10px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms ease-out, transform 180ms ease-out;
+    z-index: 80;
+    white-space: nowrap;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <!-- Rooms Pane -->
+  <section class="pane-rooms">
+    <header class="top-bar">
+      <div class="top-bar-left">
+        <img src="_platform/pictures/chat-calendar.png" alt="" style="width:32px;height:32px;flex-shrink:0;">
+        <h1 class="page-title">출장 보고 톡</h1>
+      </div>
+      <button class="icon-btn primary" id="btnNewRoom" type="button">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-plus"></use></svg>
+        <span>새 일정방</span>
+      </button>
+    </header>
+
+    <div class="filter-row" id="filterRow">
+      <button class="pill active" data-filter="active" type="button">진행 중</button>
+      <button class="pill" data-filter="done" type="button">완료</button>
+      <button class="pill" data-filter="all" type="button">전체</button>
+    </div>
+
+    <div class="rooms-scroll" id="roomsList"></div>
+  </section>
+
+  <!-- Chat Pane -->
+  <section class="pane-chat">
+    <header class="top-bar">
+      <div class="top-bar-left">
+        <button class="icon-btn ghost btn-back-mobile" id="btnBack" type="button" aria-label="목록으로">
+          <svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-left"></use></svg>
+        </button>
+        <div class="chat-title-wrap">
+          <h2 class="chat-title" id="chatTitle">방을 선택해 주세요</h2>
+          <div class="chat-sub" id="chatSub"></div>
+        </div>
+      </div>
+      <button class="icon-btn ghost" id="btnCopyRoom" type="button" title="보고 내역 모아보기">모아보기</button>
+      <button class="icon-btn ghost" id="btnEditRoom" type="button" aria-label="방 설정">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-settings"></use></svg>
+      </button>
+    </header>
+
+    <div class="sender-strip" id="senderStrip"></div>
+
+    <div class="summary-bar" id="summaryBar" style="display:none;"></div>
+
+    <div class="chat-scroll" id="chatScroll"></div>
+
+    <div class="composer-dock" id="composerDock">
+      <div class="tpl-strip" id="tplStrip"></div>
+
+      <div class="slot-bar" id="slotBar">
+        <div class="slot-bar-head">
+          <span>숫자·내용만 바꾸면 아래 문장에 바로 들어가요</span>
+          <button type="button" id="btnCloseSlots" style="font-size:12px;font-weight:700;color:var(--quiet);">접기</button>
+        </div>
+        <div class="slot-grid" id="slotGrid"></div>
+      </div>
+
+      <div class="input-row">
+        <textarea class="msg-input" id="msgInput" rows="1" placeholder="보고 내용을 입력하거나 위 고정멘트를 눌러 보세요"></textarea>
+        <button class="send-btn" id="btnSend" type="button" disabled>전송</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Modal Backdrop -->
+<div class="backdrop" id="backdrop">
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function() {
+  const ROOMS_INDEX_KEY = 'trc_rooms_index';
+  const ROOM_PREFIX = 'trc_room_';
+  const MSGS_PREFIX = 'trc_msgs_';
+  const SUMMARY_PREFIX = 'trc_summary_';
+  const TPL_KEY = 'trc_templates';
+  const SENDER_SESSION_KEY = 'trc_my_name';
+  const ACTIVE_ROOM_SESSION_KEY = 'trc_active_room';
+
+  const DEFAULT_TEMPLATES = [
+    { id: 'tpl_admission', label: '입원 인계', kind: 'form_admission', body: '(입원 인계 양식 폼)' },
+    { id: 'tpl_harvest', label: '채집 후 인계', kind: 'form_harvest', body: '(채집 후 인계 양식 폼)' },
+    { id: 'tpl_discharge', label: '퇴원 보고', kind: 'form_discharge', body: '(퇴원 보고 양식 폼)' }
+  ];
+
+  function seedIfEmpty() {
+    if (localStorage.getItem(ROOMS_INDEX_KEY) === null) {
+      const ids = ['room_1218_bundang', 'room_1220_konkuk'];
+      const now = Date.now();
+      const rooms = {
+        room_1218_bundang: {
+          id: 'room_1218_bundang',
+          title: '12/18 분당서울대 이지혜',
+          members: ['리나', '이지혜'],
+          status: 'active',
+          updatedAt: now
+        },
+        room_1220_konkuk: {
+          id: 'room_1220_konkuk',
+          title: '12/20 건국대 이지혜',
+          members: ['리나', '이지혜'],
+          status: 'active',
+          updatedAt: now - 60000
+        }
+      };
+      const msgs = {
+        room_1218_bundang: [
+          { id: 'm_seed_1', sender: '리나', text: '12/18 분당서울대 일정 보고방 열었어요. 진행 상황 여기 올려주세요!', ts: now - 120000 }
+        ],
+        room_1220_konkuk: [
+          { id: 'm_seed_2', sender: '리나', text: '12/20 건국대 일정 보고방입니다.', ts: now - 180000 }
+        ]
+      };
+      localStorage.setItem(ROOMS_INDEX_KEY, JSON.stringify(ids));
+      ids.forEach(id => {
+        localStorage.setItem(ROOM_PREFIX + id, JSON.stringify(rooms[id]));
+        localStorage.setItem(MSGS_PREFIX + id, JSON.stringify(msgs[id]));
+      });
+    }
+    if (localStorage.getItem(TPL_KEY) === null) {
+      localStorage.setItem(TPL_KEY, JSON.stringify(DEFAULT_TEMPLATES));
+    } else {
+      try {
+        let cur = JSON.parse(localStorage.getItem(TPL_KEY)) || [];
+        let changed = false;
+        const removeIds = new Set(['tpl_start', 'tpl_arrive', 'tpl_done', 'tpl_num', 'tpl_return']);
+        const filtered = cur.filter(t => !removeIds.has(t.id));
+        if (filtered.length !== cur.length) {
+          cur = filtered;
+          changed = true;
+        }
+        if (!cur.some(t => t.id === 'tpl_discharge')) {
+          const harIdx = cur.findIndex(t => t.id === 'tpl_harvest');
+          if (harIdx >= 0) cur.splice(harIdx + 1, 0, DEFAULT_TEMPLATES[2]);
+          else cur.push(DEFAULT_TEMPLATES[2]);
+          changed = true;
+        }
+        if (!cur.some(t => t.id === 'tpl_harvest')) {
+          const admIdx = cur.findIndex(t => t.id === 'tpl_admission');
+          if (admIdx >= 0) cur.splice(admIdx + 1, 0, DEFAULT_TEMPLATES[1]);
+          else cur.unshift(DEFAULT_TEMPLATES[1]);
+          changed = true;
+        }
+        if (!cur.some(t => t.id === 'tpl_admission')) {
+          cur.unshift(DEFAULT_TEMPLATES[0]);
+          changed = true;
+        }
+        if (changed) localStorage.setItem(TPL_KEY, JSON.stringify(cur));
+      } catch {}
+    }
+  }
+
+  seedIfEmpty();
+
+  // State helpers
+  function getRoomIds() {
+    try { return JSON.parse(localStorage.getItem(ROOMS_INDEX_KEY)) || []; }
+    catch { return []; }
+  }
+  function saveRoomIds(ids) {
+    localStorage.setItem(ROOMS_INDEX_KEY, JSON.stringify(ids));
+  }
+  function getRoom(id) {
+    try { return JSON.parse(localStorage.getItem(ROOM_PREFIX + id)); }
+    catch { return null; }
+  }
+  function saveRoom(room) {
+    localStorage.setItem(ROOM_PREFIX + room.id, JSON.stringify(room));
+  }
+  function getMsgs(id) {
+    try { return JSON.parse(localStorage.getItem(MSGS_PREFIX + id)) || []; }
+    catch { return []; }
+  }
+  function saveMsgs(id, msgs) {
+    localStorage.setItem(MSGS_PREFIX + id, JSON.stringify(msgs));
+  }
+  function getSummary(id) {
+    try { return JSON.parse(localStorage.getItem(SUMMARY_PREFIX + id)) || {}; }
+    catch { return {}; }
+  }
+  function saveSummary(id, patch) {
+    const next = Object.assign({}, getSummary(id), patch);
+    localStorage.setItem(SUMMARY_PREFIX + id, JSON.stringify(next));
+    return next;
+  }
+  function getTemplates() {
+    try { return JSON.parse(localStorage.getItem(TPL_KEY)) || []; }
+    catch { return []; }
+  }
+  function saveTemplates(list) {
+    localStorage.setItem(TPL_KEY, JSON.stringify(list));
+  }
+
+  let currentFilter = 'active';
+  let activeRoomId = sessionStorage.getItem(ACTIVE_ROOM_SESSION_KEY) || null;
+  let mySender = sessionStorage.getItem(SENDER_SESSION_KEY) || '리나';
+  let selectedMsgId = null;
+  let editingMsgId = null;
+  let summaryExpanded = false;
+  let activeTemplate = null; // { rawBody, parts: [...] }
+
+  const appEl = document.getElementById('app');
+  const roomsListEl = document.getElementById('roomsList');
+  const filterRowEl = document.getElementById('filterRow');
+  const chatTitleEl = document.getElementById('chatTitle');
+  const chatSubEl = document.getElementById('chatSub');
+  const senderStripEl = document.getElementById('senderStrip');
+  const summaryBarEl = document.getElementById('summaryBar');
+  const chatScrollEl = document.getElementById('chatScroll');
+  const tplStripEl = document.getElementById('tplStrip');
+  const slotBarEl = document.getElementById('slotBar');
+  const slotGridEl = document.getElementById('slotGrid');
+  const msgInputEl = document.getElementById('msgInput');
+  const btnSendEl = document.getElementById('btnSend');
+  const backdropEl = document.getElementById('backdrop');
+  const sheetEl = document.getElementById('sheet');
+  const toastEl = document.getElementById('toast');
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2000);
+  }
+
+  function formatTime(ts) {
+    const d = new Date(ts);
+    const h = String(d.getHours()).padStart(2, '0');
+    const m = String(d.getMinutes()).padStart(2, '0');
+    return h + ':' + m;
+  }
+
+  function formatDateLabel(ts) {
+    const d = new Date(ts);
+    const days = ['일', '월', '화', '수', '목', '금', '토'];
+    return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + days[d.getDay()] + ')';
+  }
+
+  function renderRooms() {
+    const ids = getRoomIds();
+    const rooms = ids.map(getRoom).filter(Boolean).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    const filtered = rooms.filter(r => currentFilter === 'all' ? true : (r.status || 'active') === currentFilter);
+
+    roomsListEl.innerHTML = '';
+    if (filtered.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-box';
+      empty.textContent = currentFilter === 'done' ? '완료된 일정방이 아직 없어요.' : '새 일정방을 만들어 보고를 시작해 보세요.';
+      roomsListEl.appendChild(empty);
+      return;
+    }
+
+    filtered.forEach(room => {
+      const msgs = getMsgs(room.id);
+      const last = msgs[msgs.length - 1];
+
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'room-card' + (room.id === activeRoomId ? ' selected' : '');
+      card.addEventListener('click', () => openRoom(room.id));
+
+      const top = document.createElement('div');
+      top.className = 'room-top';
+      const name = document.createElement('div');
+      name.className = 'room-name';
+      name.textContent = room.title;
+      const time = document.createElement('div');
+      time.className = 'room-time';
+      time.textContent = last ? formatTime(last.ts) : '';
+      top.append(name, time);
+
+      const preview = document.createElement('div');
+      preview.className = 'room-preview';
+      preview.textContent = last ? (last.sender + ': ' + last.text) : '아직 올라온 보고가 없어요.';
+
+      const meta = document.createElement('div');
+      meta.className = 'room-meta';
+      const tags = document.createElement('div');
+      tags.className = 'member-tags';
+      if (room.status === 'done') {
+        const dt = document.createElement('span');
+        dt.className = 'tag done';
+        dt.textContent = '완료';
+        tags.appendChild(dt);
+      }
+      (room.members || []).forEach(m => {
+        const t = document.createElement('span');
+        t.className = 'tag';
+        t.textContent = m;
+        tags.appendChild(t);
+      });
+      const sum = getSummary(room.id);
+      if (sum.admissionDone || sum.harvestDone || sum.dischargeDone) {
+        const st = document.createElement('span');
+        st.className = 'tag';
+        st.textContent = `입원${sum.admissionDone ? '✔' : '·'} 채집${sum.harvestDone ? '✔' : '·'} 퇴원${sum.dischargeDone ? '✔' : '·'}`;
+        tags.appendChild(st);
+      }
+      const cnt = document.createElement('span');
+      cnt.className = 'count-badge';
+      cnt.textContent = msgs.length + '건';
+      meta.append(tags, cnt);
+
+      card.append(top, preview, meta);
+      roomsListEl.appendChild(card);
+    });
+  }
+
+  function openRoom(id) {
+    const room = getRoom(id);
+    if (!room) return;
+    activeRoomId = id;
+    sessionStorage.setItem(ACTIVE_ROOM_SESSION_KEY, id);
+    selectedMsgId = null;
+    editingMsgId = null;
+    if (room.members && room.members.length && !room.members.includes(mySender)) {
+      mySender = room.members[0];
+      sessionStorage.setItem(SENDER_SESSION_KEY, mySender);
+    }
+    appEl.classList.add('in-chat');
+    renderRooms();
+    renderChat();
+    renderTemplates();
+  }
+
+  function renderChat() {
+    const room = activeRoomId ? getRoom(activeRoomId) : null;
+    if (!room) {
+      chatTitleEl.textContent = '방을 선택해 주세요';
+      chatSubEl.textContent = '';
+      senderStripEl.innerHTML = '';
+      summaryBarEl.style.display = 'none';
+      chatScrollEl.innerHTML = '<div class="empty-box">왼쪽에서 일정방을 고르거나 새 일정방을 만들어 보세요.</div>';
+      return;
+    }
+
+    chatTitleEl.textContent = room.title;
+    chatSubEl.textContent = (room.members || []).join(' · ') + (room.status === 'done' ? ' (완료)' : '');
+    renderSummaryBar(room);
+
+    // Sender strip
+    senderStripEl.innerHTML = '';
+    const lbl = document.createElement('span');
+    lbl.className = 'sender-label';
+    lbl.textContent = '보내는 사람';
+    senderStripEl.appendChild(lbl);
+
+    (room.members || ['리나']).forEach(m => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'sender-chip' + (m === mySender ? ' active' : '');
+      chip.textContent = m;
+      chip.addEventListener('click', () => {
+        mySender = m;
+        sessionStorage.setItem(SENDER_SESSION_KEY, m);
+        renderChat();
+      });
+      senderStripEl.appendChild(chip);
+    });
+
+    const addMemBtn = document.createElement('button');
+    addMemBtn.type = 'button';
+    addMemBtn.className = 'sender-chip';
+    addMemBtn.textContent = '+ 이름';
+    addMemBtn.addEventListener('click', () => openRoomModal(room));
+    senderStripEl.appendChild(addMemBtn);
+
+    // Messages
+    const msgs = getMsgs(room.id);
+    chatScrollEl.innerHTML = '';
+    if (msgs.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-box';
+      empty.textContent = '첫 보고를 올려 보세요.\n아래 고정멘트를 누르면 바로 작성돼요.';
+      chatScrollEl.appendChild(empty);
+      return;
+    }
+
+    let lastDate = '';
+    msgs.forEach(msg => {
+      const dLabel = formatDateLabel(msg.ts);
+      if (dLabel !== lastDate) {
+        lastDate = dLabel;
+        const div = document.createElement('div');
+        div.className = 'date-divider';
+        div.textContent = dLabel;
+        chatScrollEl.appendChild(div);
+      }
+
+      const isMine = msg.sender === mySender;
+      const row = document.createElement('div');
+      row.className = 'msg-row ' + (isMine ? 'mine' : 'other');
+
+      if (!isMine) {
+        const s = document.createElement('div');
+        s.className = 'msg-sender';
+        s.textContent = msg.sender;
+        row.appendChild(s);
+      }
+
+      const wrap = document.createElement('div');
+      wrap.className = 'msg-bubble-wrap';
+
+      const bubble = document.createElement('button');
+      bubble.type = 'button';
+      bubble.className = 'msg-bubble';
+      bubble.textContent = msg.text;
+      bubble.addEventListener('click', () => {
+        selectedMsgId = selectedMsgId === msg.id ? null : msg.id;
+        renderChat();
+      });
+
+      const time = document.createElement('div');
+      time.className = 'msg-time';
+      time.textContent = formatTime(msg.ts) + (msg.edited ? ' 수정' : '');
+
+      wrap.append(bubble, time);
+      row.appendChild(wrap);
+
+      if (selectedMsgId === msg.id) {
+        const acts = document.createElement('div');
+        acts.className = 'msg-actions';
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'msg-act-btn';
+        copyBtn.textContent = '복사';
+        copyBtn.addEventListener('click', () => {
+          openExportModal(room, msg.text);
+          selectedMsgId = null;
+          renderChat();
+        });
+
+        const reuseBtn = document.createElement('button');
+        reuseBtn.type = 'button';
+        reuseBtn.className = 'msg-act-btn';
+        reuseBtn.textContent = '다시 쓰기';
+        reuseBtn.addEventListener('click', () => {
+          editingMsgId = null;
+          msgInputEl.value = msg.text;
+          autoResizeInput();
+          updateSendBtn();
+          slotBarEl.classList.remove('open');
+          selectedMsgId = null;
+          renderChat();
+          msgInputEl.focus();
+        });
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'msg-act-btn';
+        editBtn.textContent = '수정';
+        editBtn.addEventListener('click', () => {
+          editingMsgId = msg.id;
+          msgInputEl.value = msg.text;
+          autoResizeInput();
+          updateSendBtn();
+          slotBarEl.classList.remove('open');
+          selectedMsgId = null;
+          renderChat();
+          msgInputEl.focus();
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'msg-act-btn danger';
+        delBtn.textContent = '삭제';
+        delBtn.addEventListener('click', () => {
+          const next = getMsgs(room.id).filter(x => x.id !== msg.id);
+          saveMsgs(room.id, next);
+          selectedMsgId = null;
+          renderChat();
+          renderRooms();
+        });
+
+        acts.append(copyBtn, reuseBtn, editBtn, delBtn);
+        row.appendChild(acts);
+      }
+
+      chatScrollEl.appendChild(row);
+    });
+
+    chatScrollEl.scrollTop = chatScrollEl.scrollHeight;
+  }
+
+  function renderTemplates() {
+    const tpls = getTemplates().filter(t => t.kind !== 'form_admission' && t.kind !== 'form_harvest' && t.kind !== 'form_discharge');
+    tplStripEl.innerHTML = '';
+
+    tpls.forEach(tpl => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tpl-chip' + (activeTemplate && activeTemplate.id === tpl.id ? ' active' : '');
+      btn.textContent = tpl.label;
+      btn.addEventListener('click', () => applyTemplate(tpl));
+      tplStripEl.appendChild(btn);
+    });
+
+    const manageBtn = document.createElement('button');
+    manageBtn.type = 'button';
+    manageBtn.className = 'tpl-chip manage';
+    manageBtn.textContent = '+ 멘트 관리';
+    manageBtn.addEventListener('click', openTemplateManageModal);
+    tplStripEl.appendChild(manageBtn);
+  }
+
+  // Parse {라벨:기본값} or {라벨}
+  function parseTemplate(body) {
+    const regex = /\{([^}:]+)(?::([^}]*))?\}/g;
+    const slots = [];
+    let match;
+    let idx = 0;
+    while ((match = regex.exec(body)) !== null) {
+      const label = match[1].trim();
+      const defVal = (match[2] !== undefined ? match[2] : '').trim();
+      const isNum = /^\d+$/.test(defVal) || /수량|금액|시간|분|개|명|건|원|횟수/.test(label);
+      slots.push({
+        key: 'slot_' + idx++,
+        token: match[0],
+        label,
+        value: defVal,
+        isNum
+      });
+    }
+    return slots;
+  }
+
+  function applyTemplate(tpl) {
+    if (tpl.kind === 'form_admission') {
+      openAdmissionFormModal();
+      return;
+    }
+    if (tpl.kind === 'form_harvest') {
+      openHarvestFormModal();
+      return;
+    }
+    if (tpl.kind === 'form_discharge') {
+      openDischargeFormModal();
+      return;
+    }
+    const slots = parseTemplate(tpl.body);
+    activeTemplate = { id: tpl.id, body: tpl.body, slots };
+    renderTemplates();
+
+    if (slots.length > 0) {
+      renderSlots(slots);
+      slotBarEl.classList.add('open');
+      rebuildInputFromSlots();
+    } else {
+      slotBarEl.classList.remove('open');
+      msgInputEl.value = tpl.body;
+      autoResizeInput();
+      updateSendBtn();
+      msgInputEl.focus();
+    }
+  }
+
+  function renderSlots(slots) {
+    slotGridEl.innerHTML = '';
+    slots.forEach(slot => {
+      const box = document.createElement('div');
+      box.className = 'slot-item';
+
+      const name = document.createElement('span');
+      name.className = 'slot-name';
+      name.textContent = slot.label;
+
+      const inp = document.createElement('input');
+      inp.className = 'slot-input';
+      inp.type = 'text';
+      if (slot.isNum) inp.inputMode = 'numeric';
+      inp.value = slot.value;
+      inp.placeholder = slot.label;
+      inp.addEventListener('input', () => {
+        slot.value = inp.value;
+        rebuildInputFromSlots();
+      });
+
+      box.append(name, inp);
+
+      if (slot.isNum && /^\d*$/.test(slot.value)) {
+        const minus = document.createElement('button');
+        minus.type = 'button';
+        minus.className = 'step-btn';
+        minus.textContent = '-';
+        minus.addEventListener('click', () => {
+          const cur = parseInt(inp.value || '0', 10) || 0;
+          const next = Math.max(0, cur - 1);
+          inp.value = String(next);
+          slot.value = String(next);
+          rebuildInputFromSlots();
+        });
+
+        const plus = document.createElement('button');
+        plus.type = 'button';
+        plus.className = 'step-btn';
+        plus.textContent = '+';
+        plus.addEventListener('click', () => {
+          const cur = parseInt(inp.value || '0', 10) || 0;
+          const next = cur + 1;
+          inp.value = String(next);
+          slot.value = String(next);
+          rebuildInputFromSlots();
+        });
+        box.append(minus, plus);
+      }
+
+      slotGridEl.appendChild(box);
+    });
+  }
+
+  function rebuildInputFromSlots() {
+    if (!activeTemplate) return;
+    let out = activeTemplate.body;
+    activeTemplate.slots.forEach(slot => {
+      out = out.replace(slot.token, slot.value || slot.label);
+    });
+    msgInputEl.value = out;
+    autoResizeInput();
+    updateSendBtn();
+  }
+
+  function autoResizeInput() {
+    msgInputEl.style.height = 'auto';
+    msgInputEl.style.height = Math.min(msgInputEl.scrollHeight, 132) + 'px';
+  }
+
+  function updateSendBtn() {
+    btnSendEl.disabled = !msgInputEl.value.trim() || !activeRoomId;
+  }
+
+  function sendMessage() {
+    const text = msgInputEl.value.trim();
+    if (!text || !activeRoomId) return;
+    const room = getRoom(activeRoomId);
+    if (!room) return;
+
+    const msgs = getMsgs(activeRoomId);
+    const now = Date.now();
+
+    if (editingMsgId) {
+      const idx = msgs.findIndex(m => m.id === editingMsgId);
+      if (idx !== -1) {
+        msgs[idx].text = text;
+        msgs[idx].edited = true;
+      }
+      editingMsgId = null;
+      showToast('보고 내용을 수정했어요');
+    } else {
+      msgs.push({
+        id: 'm_' + now + '_' + Math.random().toString(36).slice(2, 6),
+        sender: mySender,
+        text,
+        ts: now
+      });
+      room.updatedAt = now;
+      saveRoom(room);
+    }
+
+    saveMsgs(activeRoomId, msgs);
+    msgInputEl.value = '';
+    activeTemplate = null;
+    slotBarEl.classList.remove('open');
+    autoResizeInput();
+    updateSendBtn();
+    renderTemplates();
+    renderChat();
+    renderRooms();
+  }
+
+  function renderSummaryBar(room) {
+    const sum = getSummary(room.id);
+    summaryBarEl.style.display = 'flex';
+    summaryBarEl.className = 'summary-bar' + (summaryExpanded ? ' expanded' : '');
+    summaryBarEl.innerHTML = '';
+
+    const head = document.createElement('div');
+    head.className = 'summary-head';
+
+    const steps = document.createElement('div');
+    steps.className = 'summary-steps';
+
+    const s1 = document.createElement('button');
+    s1.type = 'button';
+    s1.className = 'step-pill' + (sum.admissionDone ? ' done' : '');
+    s1.textContent = sum.admissionDone ? '입원 ✔' : '입원 ⏳';
+    s1.addEventListener('click', openAdmissionFormModal);
+
+    const s2 = document.createElement('button');
+    s2.type = 'button';
+    s2.className = 'step-pill' + (sum.harvestDone ? ' done' : '');
+    s2.textContent = sum.harvestDone ? '채집 ✔' : '채집 ⏳';
+    s2.addEventListener('click', openHarvestFormModal);
+
+    const s3 = document.createElement('button');
+    s3.type = 'button';
+    s3.className = 'step-pill' + (sum.dischargeDone ? ' done' : '');
+    s3.textContent = sum.dischargeDone ? '퇴원 ✔' : '퇴원 ⏳';
+    s3.addEventListener('click', openDischargeFormModal);
+
+    steps.append(s1, s2, s3);
+
+    const toggleBtn = document.createElement('button');
+    toggleBtn.type = 'button';
+    toggleBtn.className = 'summary-toggle';
+    toggleBtn.textContent = summaryExpanded ? '접기' : '요약 보기';
+    toggleBtn.addEventListener('click', () => {
+      summaryExpanded = !summaryExpanded;
+      renderSummaryBar(room);
+    });
+
+    head.append(steps, toggleBtn);
+    summaryBarEl.appendChild(head);
+
+    // Brief 1-line text when collapsed
+    const briefParts = [];
+    if (sum.donor) briefParts.push('기증자 ' + sum.donor);
+    if (sum.wardRoom) briefParts.push(sum.wardRoom);
+    if (sum.granocyte) briefParts.push('그라신 ' + sum.granocyte);
+    if (sum.inlet) briefParts.push(sum.inlet);
+    if (sum.wbc || sum.hb || sum.plt) briefParts.push(`Post ${sum.wbc || '-'}/${sum.hb || '-'}/${sum.plt || '-'}`);
+
+    const brief = document.createElement('div');
+    brief.className = 'summary-brief';
+    brief.textContent = briefParts.length ? briefParts.join(' · ') : '위 단계 버튼을 눌러 보고를 시작하세요 (입력 정보가 자동 연동돼요)';
+    summaryBarEl.appendChild(brief);
+
+    // Expanded grid
+    const grid = document.createElement('div');
+    grid.className = 'summary-grid';
+    const cells = [
+      { k: '기증자 · 병실', v: [sum.donor, sum.wardRoom].filter(Boolean).join(' · ') || '미입력' },
+      { k: '그라신 · Inlet', v: [sum.granocyte ? sum.granocyte + 'mcg' : '', sum.inlet].filter(Boolean).join(' · ') || '미입력' },
+      { k: 'F/U CBC', v: sum.cbcSummary || '미입력' },
+      { k: '증서 수령지', v: sum.certSummary || '미입력' },
+      { k: '채집 · CD34+', v: (sum.processedMl || sum.productMl) ? `${sum.processedMl || '-'}/${sum.productMl || '-'}ml · ${sum.cd34 || ''}` : '미입력' },
+      { k: 'Post (WBC/Hb/PLT)', v: (sum.wbc || sum.hb || sum.plt) ? `${sum.wbc || '-'} / ${sum.hb || '-'} / ${sum.plt || '-'}` : '미입력' }
+    ];
+    cells.forEach(c => {
+      const cell = document.createElement('div');
+      cell.className = 'summary-cell';
+      const ck = document.createElement('div');
+      ck.className = 'summary-k';
+      ck.textContent = c.k;
+      const cv = document.createElement('div');
+      cv.className = 'summary-v';
+      cv.textContent = c.v;
+      cell.append(ck, cv);
+      grid.appendChild(cell);
+    });
+    summaryBarEl.appendChild(grid);
+  }
+
+  function formatDateWithDow(mmdd) {
+    const m = String(mmdd || '').match(/^(\d{1,2})\/(\d{1,2})$/);
+    if (!m) return mmdd;
+    const now = new Date();
+    const d = new Date(now.getFullYear(), Number(m[1]) - 1, Number(m[2]));
+    const dows = ['일', '월', '화', '수', '목', '금', '토'];
+    return `${m[1]}/${m[2]}(${dows[d.getDay()]})`;
+  }
+
+  function openAdmissionFormModal() {
+    const room = activeRoomId ? getRoom(activeRoomId) : null;
+    const prev = room ? getSummary(room.id) : {};
+    const today = new Date();
+    const defaultDate = formatDateWithDow(String(today.getMonth() + 1).padStart(2, '0') + '/' + String(today.getDate()).padStart(2, '0'));
+    let initDate = prev.date || defaultDate;
+    let initHospital = prev.hospital || '한양대';
+    let initDonor = prev.donor || '';
+    if (room && room.title) {
+      const dm = room.title.match(/\b(\d{1,2}\/\d{1,2})\b/);
+      if (dm && !prev.date) initDate = formatDateWithDow(dm[1]);
+      if (!prev.hospital) {
+        const parts = room.title.replace(/\b\d{1,2}\/\d{1,2}\b/, '').trim().split(/\s+/);
+        if (parts[0]) initHospital = parts[0];
+      }
+    }
+
+    const state = {
+      hospital: initHospital,
+      date: initDate,
+      donor: initDonor,
+      wardRoom: prev.wardRoom || '',
+      symptomText: '요통',
+      nrs: '',
+      docsNone: false,
+      docsText: '',
+      receipt: '수령',
+      cbcType: prev.cbcType || '1', // 1: 미정, 2: 그라신 협조병원, 3: 원내
+      cbcDate: prev.cbcDate || initDate,
+      certDest: prev.certDest || '미정',
+      certEtcAddr: prev.certEtcAddr || '',
+      docEtc: '',
+      granocyte: prev.granocyte || '600',
+      inlet: prev.inlet || '말초혈관',
+      etc: ''
+    };
+
+    openSheet(container => {
+      const head = document.createElement('div');
+      head.className = 'sheet-head';
+      const title = document.createElement('h3');
+      title.className = 'sheet-title';
+      title.textContent = '입원 인계 보고 작성';
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'icon-btn ghost';
+      closeBtn.innerHTML = '<svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>';
+      closeBtn.addEventListener('click', closeSheet);
+      head.append(title, closeBtn);
+      container.appendChild(head);
+
+      function makeField(labelText, value, placeholder, onInput, opts = {}) {
+        const g = document.createElement('div');
+        g.className = 'field-group';
+        const lbl = document.createElement('label');
+        lbl.className = 'field-label';
+        lbl.textContent = labelText;
+        const inp = document.createElement('input');
+        inp.className = 'field-control';
+        inp.value = value;
+        inp.placeholder = placeholder;
+        if (opts.inputMode) inp.inputMode = opts.inputMode;
+        inp.addEventListener('input', () => onInput(inp.value, inp));
+        g.append(lbl, inp);
+        return { g, inp };
+      }
+
+      function makeChips(labelText, options, initialVal, onSelect) {
+        const g = document.createElement('div');
+        g.className = 'field-group';
+        const lbl = document.createElement('label');
+        lbl.className = 'field-label';
+        lbl.textContent = labelText;
+        const row = document.createElement('div');
+        row.className = 'choice-row';
+        const btns = [];
+        options.forEach(opt => {
+          const val = typeof opt === 'string' ? opt : opt.value;
+          const text = typeof opt === 'string' ? opt : opt.label;
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'choice-chip' + (val === initialVal ? ' active' : '');
+          b.textContent = text;
+          b.addEventListener('click', () => {
+            btns.forEach(x => x.classList.remove('active'));
+            b.classList.add('active');
+            onSelect(val);
+          });
+          btns.push(b);
+          row.appendChild(b);
+        });
+        g.append(lbl, row);
+        return g;
+      }
+
+      // 1. 기본 정보
+      const row1 = document.createElement('div');
+      row1.className = 'inline-2col';
+      const fHosp = makeField('병원명', state.hospital, '예: 한양대', v => { state.hospital = v; });
+      const fDate = makeField('일시 (00/00)', state.date, '예: 12/17', v => { state.date = v; });
+      row1.append(fHosp.g, fDate.g);
+      container.appendChild(row1);
+
+      const row2 = document.createElement('div');
+      row2.className = 'inline-2col';
+      const fDonor = makeField('기증자 이름 (000 D 채집)', state.donor, '이름 입력', v => { state.donor = v; });
+      const fRoom = makeField('입원 병실', state.wardRoom, '예: 1205호', v => { state.wardRoom = v; });
+      row2.append(fDonor.g, fRoom.g);
+      container.appendChild(row2);
+
+      // 2. 증상 / NRS
+      const nrsGroup = document.createElement('div');
+      nrsGroup.className = 'field-group';
+      const nrsLbl = document.createElement('label');
+      nrsLbl.className = 'field-label';
+      nrsLbl.textContent = '현재 증상 · NRS 점수';
+      const nrsRow = document.createElement('div');
+      nrsRow.className = 'nrs-row';
+      const symInp = document.createElement('input');
+      symInp.className = 'field-control';
+      symInp.style.flex = '1';
+      symInp.value = state.symptomText;
+      symInp.placeholder = '예: 요통';
+      symInp.addEventListener('input', () => { state.symptomText = symInp.value; });
+      const nrsInp = document.createElement('input');
+      nrsInp.className = 'field-control';
+      nrsInp.style.width = '90px';
+      nrsInp.inputMode = 'numeric';
+      nrsInp.placeholder = 'NRS 숫자';
+      nrsInp.value = state.nrs;
+      nrsRow.append(symInp, nrsInp);
+
+      const nrsQuick = document.createElement('div');
+      nrsQuick.className = 'nrs-quick';
+      const nrsBtns = [];
+      for (let i = 0; i <= 10; i++) {
+        const nb = document.createElement('button');
+        nb.type = 'button';
+        nb.className = 'nrs-btn';
+        nb.textContent = String(i);
+        nb.addEventListener('click', () => {
+          state.nrs = String(i);
+          nrsInp.value = String(i);
+          nrsBtns.forEach(x => x.classList.remove('active'));
+          nb.classList.add('active');
+        });
+        nrsBtns.push(nb);
+        nrsQuick.appendChild(nb);
+      }
+      nrsInp.addEventListener('input', () => {
+        state.nrs = nrsInp.value;
+        nrsBtns.forEach((b, idx) => b.classList.toggle('active', String(idx) === state.nrs.trim()));
+      });
+      nrsGroup.append(nrsLbl, nrsRow, nrsQuick);
+      container.appendChild(nrsGroup);
+
+      // 3. 서류 및 기타 확인사항
+      const secDoc = document.createElement('div');
+      secDoc.className = 'sub-section';
+      secDoc.textContent = '서류 및 기타 확인사항';
+      container.appendChild(secDoc);
+
+      const docsGroup = document.createElement('div');
+      docsGroup.className = 'field-group';
+      const docsLbl = document.createElement('label');
+      docsLbl.className = 'field-label';
+      docsLbl.textContent = '필요 서류';
+      const docsRow = document.createElement('div');
+      docsRow.className = 'nrs-row';
+      const docsInp = document.createElement('input');
+      docsInp.className = 'field-control';
+      docsInp.style.flex = '1';
+      docsInp.placeholder = '필요 서류 기재';
+      const docsNoneBtn = document.createElement('button');
+      docsNoneBtn.type = 'button';
+      docsNoneBtn.className = 'choice-chip';
+      docsNoneBtn.textContent = '없음';
+      docsNoneBtn.addEventListener('click', () => {
+        state.docsNone = !state.docsNone;
+        docsNoneBtn.classList.toggle('active', state.docsNone);
+        docsInp.disabled = state.docsNone;
+        docsInp.style.opacity = state.docsNone ? '.45' : '1';
+      });
+      docsInp.addEventListener('input', () => {
+        state.docsText = docsInp.value;
+        if (docsInp.value.trim()) {
+          state.docsNone = false;
+          docsNoneBtn.classList.remove('active');
+        }
+      });
+      docsRow.append(docsInp, docsNoneBtn);
+      docsGroup.append(docsLbl, docsRow);
+      container.appendChild(docsGroup);
+
+      container.appendChild(makeChips('외부 주사 영수증', ['수령', '미수령'], state.receipt, v => { state.receipt = v; }));
+
+      // F/U CBC
+      const cbcDateWrap = makeField('F/U CBC 날짜 (협조병원 / 원내 선택 시)', state.cbcDate, '예: 12/17', v => { state.cbcDate = v; });
+      cbcDateWrap.g.style.display = (state.cbcType === '2' || state.cbcType === '3') ? 'flex' : 'none';
+      const cbcChips = makeChips('F/U CBC', [
+        { value: '1', label: '미정 (자택 인근 외부 의료기관)' },
+        { value: '2', label: '그라신 협조병원' },
+        { value: '3', label: '원내' }
+      ], state.cbcType, v => {
+        state.cbcType = v;
+        cbcDateWrap.g.style.display = (v === '2' || v === '3') ? 'flex' : 'none';
+      });
+      container.append(cbcChips, cbcDateWrap.g);
+
+      // 기증증서 수령지
+      const certAddrWrap = makeField('수령지 주소', state.certEtcAddr, '수령하실 주소 입력', v => { state.certEtcAddr = v; });
+      certAddrWrap.g.style.display = state.certDest !== '미정' ? 'flex' : 'none';
+      const certChips = makeChips('기증증서 수령지', ['미정', '현주소', '회사', '기타'], state.certDest, v => {
+        state.certDest = v;
+        certAddrWrap.g.style.display = v !== '미정' ? 'flex' : 'none';
+      });
+      container.append(certChips, certAddrWrap.g);
+
+      const fDocEtc = makeField('기타 사항 (서류 및 기타 확인사항)', state.docEtc, '기재할 내용 입력', v => { state.docEtc = v; });
+      container.appendChild(fDocEtc.g);
+
+      // 4. 병동 인계사항
+      const secWard = document.createElement('div');
+      secWard.className = 'sub-section';
+      secWard.textContent = '병동 인계사항';
+      container.appendChild(secWard);
+
+      container.appendChild(makeChips('그라신 처방 요청 (mcg)', ['600', '750'], state.granocyte, v => { state.granocyte = v; }));
+      container.appendChild(makeChips('Inlet', ['말초혈관', 'C-line'], state.inlet, v => { state.inlet = v; }));
+
+      const fEtc = makeField('기타 사항', state.etc, '추가 전달 사항 입력', v => { state.etc = v; });
+      container.appendChild(fEtc.g);
+
+      function buildAdmissionText() {
+        const hospPart = state.hospital.trim() || '한양대';
+        const donorName = state.donor.trim() || '000';
+        const docsPart = state.docsNone ? '없음' : (state.docsText.trim() || '없음');
+        let cbcPart = '미정 (자택 인근 외부 의료기관)';
+        if (state.cbcType === '2') cbcPart = (state.cbcDate.trim() || '00/00') + ' 그라신 협조병원';
+        else if (state.cbcType === '3') cbcPart = '원내 ' + (state.cbcDate.trim() || '00/00');
+
+        let certPart = state.certDest;
+        if (state.certDest !== '미정') {
+          const addr = state.certEtcAddr.trim();
+          certPart = addr ? `${state.certDest} : ${addr}` : state.certDest;
+        }
+        const nrsPart = (state.symptomText.trim() || '요통') + ' NRS' + (state.nrs.trim() ? ' ' + state.nrs.trim() : '');
+
+        return [
+          `■ 입원(${hospPart})`,
+          '',
+          `* 일시: ${state.date.trim() || '00/00'}`,
+          `* ${hospPart} ${donorName}D 채집`,
+          '',
+          '□ 기증자 인계사항',
+          '',
+          '[기증자 상태 및 안내사항]',
+          '',
+          '* 입원 병실: ' + state.wardRoom.trim(),
+          '* 현재 증상: ' + nrsPart,
+          '* 통증 발생 시 참지 말고 병동 간호사에게 알려 진통제를 처방받도록 안내함',
+          '* 촉진제 투여 및 기증 일정 안내함',
+          '* 금일 혈액검사 예정임을 안내함',
+          '* 촉진제 투여 후 연락 주기로 함',
+          '',
+          '[서류 및 기타 확인사항]',
+          '',
+          '* 필요 서류: ' + docsPart,
+          '* 외부 주사 영수증: ' + state.receipt,
+          '* F/U CBC: ' + cbcPart,
+          '* 기증증서 수령지: ' + certPart,
+          '* 기타 사항: ' + state.docEtc.trim(),
+          '',
+          '□ 병동 인계사항',
+          '',
+          '* 입원 인계장 전달함',
+          '* 기증 일정 안내함',
+          '* 그라신 ' + state.granocyte + ' mcg 처방 요청함',
+          '* Inlet: ' + state.inlet,
+          '- 기타 사항 : ' + state.etc.trim()
+        ].join('\n');
+      }
+
+      function persistAdmissionSummary() {
+        if (!activeRoomId) return;
+        let cbcSummary = '미정';
+        if (state.cbcType === '2') cbcSummary = (state.cbcDate.trim() || '00/00') + ' 협조병원';
+        else if (state.cbcType === '3') cbcSummary = '원내 ' + (state.cbcDate.trim() || '00/00');
+        let certSummary = state.certDest;
+        if (state.certDest !== '미정' && state.certEtcAddr.trim()) certSummary = state.certDest + ' : ' + state.certEtcAddr.trim();
+        saveSummary(activeRoomId, {
+          admissionDone: true,
+          hospital: state.hospital.trim() || '한양대',
+          date: state.date.trim(),
+          donor: state.donor.trim(),
+          wardRoom: state.wardRoom.trim(),
+          granocyte: state.granocyte,
+          inlet: state.inlet,
+          cbcType: state.cbcType,
+          cbcDate: state.cbcDate.trim(),
+          cbcSummary,
+          certDest: state.certDest,
+          certEtcAddr: state.certEtcAddr.trim(),
+          certSummary
+        });
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'sheet-actions';
+
+      const putBtn = document.createElement('button');
+      putBtn.type = 'button';
+      putBtn.className = 'sheet-btn';
+      putBtn.textContent = '입력창에 넣기';
+      putBtn.addEventListener('click', () => {
+        persistAdmissionSummary();
+        msgInputEl.value = buildAdmissionText();
+        autoResizeInput();
+        updateSendBtn();
+        slotBarEl.classList.remove('open');
+        closeSheet();
+        renderChat();
+        msgInputEl.focus();
+      });
+
+      const sendNowBtn = document.createElement('button');
+      sendNowBtn.type = 'button';
+      sendNowBtn.className = 'sheet-btn primary';
+      sendNowBtn.textContent = '바로 전송';
+      sendNowBtn.addEventListener('click', () => {
+        persistAdmissionSummary();
+        msgInputEl.value = buildAdmissionText();
+        closeSheet();
+        sendMessage();
+      });
+
+      actions.append(putBtn, sendNowBtn);
+      container.appendChild(actions);
+    });
+  }
+
+  function openHarvestFormModal() {
+    const prev = activeRoomId ? getSummary(activeRoomId) : {};
+    const now = new Date();
+    const h24 = now.getHours();
+    const ampmInit = h24 >= 12 ? 'pm' : 'am';
+    const h12 = h24 % 12 || 12;
+    const minStr = String(now.getMinutes()).padStart(2, '0');
+
+    const STATE_SAMPLES = [
+      {
+        label: '병실 방문·이온음료 안내',
+        text: '- 기증자 병실 방문함.\n- 이온 음료 복용하도록 하고 주의사항 설명함.'
+      },
+      {
+        label: '양호 (허리 뻐근·어지러움 없음)',
+        text: '기증자 채집 중 잘 주무셨음.\n계속 누워있어서 허리 뻐근한 것 외에는 불편사항 없음.\n- 항응고제 부작용 없음.\n\n채집 후 같이 이동했고, 어지러운 증상 등 불편사항은 없다고 함.'
+      },
+      {
+        label: '부작용·특이사항 없음',
+        text: '기증자 채집 중 특이사항 없이 안정적이었음.\n- 항응고제 부작용 없음.\n채집 후 어지러운 증상 등 불편사항 없음.'
+      }
+    ];
+    const GUIDE_SAMPLES = [
+      {
+        label: '세포수·2차·휴식/생수 안내',
+        text: '- 금일 세포 수 결과 오후 늦은시간 확인됨을 알리고 2차 채집 가능성 안내함.\n- 금일 일정 안내하고 피로감 회복 위해 휴식 및 낮잠 권장함. 혈액소실량 있으니 생수복용 자주 하도록 설명함.\n- 힘들었을텐데 고생했다 전하고 푹쉬도록함.'
+      },
+      {
+        label: '식사 확인 후 퇴실',
+        text: '이후 일정 안내 후 식사 시작하는거 보고 나왔습니다.\n업무 이어가겠습니다!'
+      },
+      {
+        label: '귀가·휴식 안내',
+        text: '채집 후 주의사항 및 F/U 일정 안내 완료했습니다.\n업무 이어가겠습니다!'
+      }
+    ];
+
+    const defaultDate = formatDateWithDow(String(now.getMonth() + 1).padStart(2, '0') + '/' + String(now.getDate()).padStart(2, '0'));
+    const room = activeRoomId ? getRoom(activeRoomId) : null;
+    let initHosp = prev.hospital || '한양대';
+    let initDate = prev.date || defaultDate;
+    if (room && room.title) {
+      const dm = room.title.match(/\b(\d{1,2}\/\d{1,2})\b/);
+      if (dm && !prev.date) initDate = formatDateWithDow(dm[1]);
+      if (!prev.hospital) {
+        const parts = room.title.replace(/\b\d{1,2}\/\d{1,2}\b/, '').trim().split(/\s+/);
+        if (parts[0]) initHosp = parts[0];
+      }
+    }
+
+    const state = {
+      hospital: initHosp,
+      date: initDate,
+      donor: prev.donor || '',
+      round: '1차',
+      processedMl: prev.processedMl || '',
+      productMl: prev.productMl || '',
+      cbcMode: 'fax', // 'fax' | 'tnc'
+      tncVal: '',
+      handoverTime: `${h12}:${minStr}`,
+      handoverAmPm: ampmInit,
+      courierName: '',
+      tempC: '',
+      samples: {
+        'EDTA 3ml': { checked: true, ea: '1' },
+        'EDTA 6ml': { checked: false, ea: '1' },
+        'ACD': { checked: false, ea: '1' },
+        'SST': { checked: false, ea: '1' }
+      },
+      cd34: prev.cd34 || '이식센터 시행',
+      donorStateText: '',
+      guideText: '',
+      etcText: ''
+    };
+
+    openSheet(container => {
+      const head = document.createElement('div');
+      head.className = 'sheet-head';
+      const title = document.createElement('h3');
+      title.className = 'sheet-title';
+      title.textContent = '채집 후 인계 보고 작성';
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'icon-btn ghost';
+      closeBtn.innerHTML = '<svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>';
+      closeBtn.addEventListener('click', closeSheet);
+      head.append(title, closeBtn);
+      container.appendChild(head);
+
+      function makeField(labelText, value, placeholder, onInput, opts = {}) {
+        const g = document.createElement('div');
+        g.className = 'field-group';
+        const lbl = document.createElement('label');
+        lbl.className = 'field-label';
+        lbl.textContent = labelText;
+        const inp = document.createElement('input');
+        inp.className = 'field-control';
+        inp.value = value;
+        inp.placeholder = placeholder;
+        if (opts.inputMode) inp.inputMode = opts.inputMode;
+        inp.addEventListener('input', () => onInput(inp.value, inp));
+        g.append(lbl, inp);
+        return { g, inp };
+      }
+
+      function makeChips(labelText, options, initialVal, onSelect) {
+        const g = document.createElement('div');
+        g.className = 'field-group';
+        const lbl = document.createElement('label');
+        lbl.className = 'field-label';
+        lbl.textContent = labelText;
+        const row = document.createElement('div');
+        row.className = 'choice-row';
+        const btns = [];
+        options.forEach(opt => {
+          const val = typeof opt === 'string' ? opt : opt.value;
+          const text = typeof opt === 'string' ? opt : opt.label;
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'choice-chip' + (val === initialVal ? ' active' : '');
+          b.textContent = text;
+          b.addEventListener('click', () => {
+            btns.forEach(x => x.classList.remove('active'));
+            b.classList.add('active');
+            onSelect(val);
+          });
+          btns.push(b);
+          row.appendChild(b);
+        });
+        g.append(lbl, row);
+        return g;
+      }
+
+      // 1. 병원명 · 일시 · 기증자 · 차수
+      const row0 = document.createElement('div');
+      row0.className = 'inline-2col';
+      const fHosp = makeField('병원명', state.hospital, '예: 한양대', v => { state.hospital = v; });
+      const fDate = makeField('일시', state.date, '예: 12/16(수)', v => { state.date = v; });
+      row0.append(fHosp.g, fDate.g);
+      container.appendChild(row0);
+
+      const row1 = document.createElement('div');
+      row1.className = 'inline-2col';
+      const fDonor = makeField('기증자 이름', state.donor, '예: 홍길동', v => { state.donor = v; });
+      const cRound = makeChips('채집 차수', ['1차', '2차'], state.round, v => { state.round = v; });
+      row1.append(fDonor.g, cRound);
+      container.appendChild(row1);
+
+      // 2. processed / product ml
+      const row2 = document.createElement('div');
+      row2.className = 'inline-2col';
+      const fProc = makeField('processed (ml)', state.processedMl, '숫자 입력', v => { state.processedMl = v; }, { inputMode: 'decimal' });
+      const fProd = makeField('product (ml)', state.productMl, '숫자 입력', v => { state.productMl = v; }, { inputMode: 'decimal' });
+      row2.append(fProc.g, fProd.g);
+      container.appendChild(row2);
+
+      // 3. product CBC (둘 중 선택)
+      const fTnc = makeField('TNC (10^8/kg)', state.tncVal, '숫자 입력', v => { state.tncVal = v; }, { inputMode: 'decimal' });
+      fTnc.g.style.display = 'none';
+      const cCbc = makeChips('product CBC', [
+        { value: 'fax', label: '팩스 발송 예정 (post 결과 미정)' },
+        { value: 'tnc', label: '서류접수함 (TNC 입력)' }
+      ], state.cbcMode, v => {
+        state.cbcMode = v;
+        fTnc.g.style.display = v === 'tnc' ? 'flex' : 'none';
+      });
+      container.append(cCbc, fTnc.g);
+
+      // 4. 운송업체 인계 시각, 이름, 온도
+      const secTrans = document.createElement('div');
+      secTrans.className = 'sub-section';
+      secTrans.textContent = '운송 인계 정보';
+      container.appendChild(secTrans);
+
+      const row3 = document.createElement('div');
+      row3.className = 'inline-2col';
+      const fTime = makeField('인계 시간', state.handoverTime, '예: 3:05', v => { state.handoverTime = v; });
+      const cAmPm = makeChips('오전/오후', ['pm', 'am'], state.handoverAmPm, v => { state.handoverAmPm = v; });
+      row3.append(fTime.g, cAmPm);
+      container.appendChild(row3);
+
+      const row4 = document.createElement('div');
+      row4.className = 'inline-2col';
+      const fCourier = makeField('운송업체 담당자 이름', state.courierName, '이름 입력', v => { state.courierName = v; });
+      const fTemp = makeField('인계 시 온도 (도)', state.tempC, '숫자 입력', v => { state.tempC = v; }, { inputMode: 'decimal' });
+      row4.append(fCourier.g, fTemp.g);
+      container.appendChild(row4);
+
+      // 5. 요청샘플 (다중 선택 + ea 수량 기입)
+      const smpGroup = document.createElement('div');
+      smpGroup.className = 'field-group';
+      const smpLbl = document.createElement('label');
+      smpLbl.className = 'field-label';
+      smpLbl.textContent = '요청샘플 (중복 선택 · 수량 기입)';
+      const smpList = document.createElement('div');
+      smpList.style.display = 'flex';
+      smpList.style.flexDirection = 'column';
+      smpList.style.gap = '6px';
+
+      Object.keys(state.samples).forEach(name => {
+        const sRow = document.createElement('div');
+        sRow.className = 'nrs-row';
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'choice-chip' + (state.samples[name].checked ? ' active' : '');
+        chip.textContent = name;
+        chip.style.minWidth = '106px';
+
+        const eaInp = document.createElement('input');
+        eaInp.className = 'field-control';
+        eaInp.style.width = '70px';
+        eaInp.inputMode = 'numeric';
+        eaInp.value = state.samples[name].ea;
+        eaInp.disabled = !state.samples[name].checked;
+        eaInp.style.opacity = state.samples[name].checked ? '1' : '.45';
+
+        const eaUnit = document.createElement('span');
+        eaUnit.style.fontSize = '13px';
+        eaUnit.style.color = 'var(--quiet)';
+        eaUnit.textContent = 'ea';
+
+        chip.addEventListener('click', () => {
+          state.samples[name].checked = !state.samples[name].checked;
+          chip.classList.toggle('active', state.samples[name].checked);
+          eaInp.disabled = !state.samples[name].checked;
+          eaInp.style.opacity = state.samples[name].checked ? '1' : '.45';
+        });
+        eaInp.addEventListener('input', () => {
+          state.samples[name].ea = eaInp.value;
+        });
+
+        sRow.append(chip, eaInp, eaUnit);
+        smpList.appendChild(sRow);
+      });
+      smpGroup.append(smpLbl, smpList);
+      container.appendChild(smpGroup);
+
+      // 6. CD34+
+      container.appendChild(makeChips('CD34+', ['이식센터 시행', '채취센터 시행', '양쪽 센터 모두 시행'], state.cd34, v => { state.cd34 = v; }));
+
+      // 7. 기타사항 (1. 기증자 상태 / 2. 안내사항 / 3. 기타)
+      const secEtc = document.createElement('div');
+      secEtc.className = 'sub-section';
+      secEtc.textContent = '기타사항';
+      container.appendChild(secEtc);
+
+      function makeSampleTextarea(labelText, samples, rows, placeholder, getVal, setVal) {
+        const g = document.createElement('div');
+        g.className = 'field-group';
+        const h = document.createElement('div');
+        h.style.display = 'flex';
+        h.style.justifyContent = 'space-between';
+        h.style.alignItems = 'center';
+        const lbl = document.createElement('label');
+        lbl.className = 'field-label';
+        lbl.textContent = labelText;
+
+        const clr = document.createElement('button');
+        clr.type = 'button';
+        clr.className = 'helper-btn';
+        clr.textContent = '비우기';
+        h.append(lbl, clr);
+
+        const ta = document.createElement('textarea');
+        ta.className = 'field-control';
+        ta.rows = rows;
+        ta.placeholder = placeholder;
+        ta.value = getVal();
+        ta.addEventListener('input', () => setVal(ta.value));
+
+        clr.addEventListener('click', () => {
+          setVal('');
+          ta.value = '';
+        });
+
+        g.append(h);
+        if (samples && samples.length) {
+          const sRow = document.createElement('div');
+          sRow.className = 'choice-row';
+          samples.forEach(s => {
+            const sb = document.createElement('button');
+            sb.type = 'button';
+            sb.className = 'helper-btn';
+            sb.textContent = '+ ' + s.label;
+            sb.addEventListener('click', () => {
+              const cur = ta.value.trim();
+              const next = cur ? (cur + '\n' + s.text) : s.text;
+              setVal(next);
+              ta.value = next;
+            });
+            sRow.appendChild(sb);
+          });
+          g.append(sRow);
+        }
+        g.append(ta);
+        return g;
+      }
+
+      container.appendChild(makeSampleTextarea(
+        '1. 기증자 상태',
+        STATE_SAMPLES,
+        4,
+        '기증자 상태 입력 또는 위 예시 클릭',
+        () => state.donorStateText,
+        v => { state.donorStateText = v; }
+      ));
+
+      container.appendChild(makeSampleTextarea(
+        '2. 안내사항',
+        GUIDE_SAMPLES,
+        3,
+        '안내사항 입력 또는 위 예시 클릭',
+        () => state.guideText,
+        v => { state.guideText = v; }
+      ));
+
+      container.appendChild(makeSampleTextarea(
+        '3. 기타',
+        [],
+        2,
+        '기타 전달 사항 입력',
+        () => state.etcText,
+        v => { state.etcText = v; }
+      ));
+
+      function buildHarvestText() {
+        const hospPart = state.hospital.trim() || '한양대';
+        const donorPart = state.donor.trim() || '000';
+        const procPart = state.processedMl.trim() || '0';
+        const prodPart = state.productMl.trim() || '0';
+        const cbcLine = state.cbcMode === 'tnc'
+          ? `- product CBC 서류접수함. TNC(10^8/kg): ${state.tncVal.trim() || '0'}`
+          : '- product CBC 팩스 발송 예정, post 결과 나오지 않음.';
+
+        const timePart = `${state.handoverTime.trim() || '0:00'} ${state.handoverAmPm}`;
+        const courierPart = state.courierName.trim() || '000';
+        const tempPart = state.tempC.trim() || '0';
+
+        const selectedSamples = Object.entries(state.samples)
+          .filter(([, v]) => v.checked)
+          .map(([k, v]) => `${k}*${v.ea.trim() || '1'}ea`);
+        const sampleLine = selectedSamples.length
+          ? `- 요청샘플: ${selectedSamples.join(', ')} 전달(+)`
+          : '- 요청샘플: 없음';
+
+        const etcParts = [];
+        if (state.donorStateText.trim()) etcParts.push(`1. 기증자 상태\n${state.donorStateText.trim()}`);
+        if (state.guideText.trim()) etcParts.push(`2. 안내사항\n${state.guideText.trim()}`);
+        if (state.etcText.trim()) etcParts.push(`3. 기타\n${state.etcText.trim()}`);
+        const etcLine = etcParts.length ? `- 기타사항 :\n${etcParts.join('\n\n')}` : '- 기타사항 : ';
+
+        return [
+          `■ 채집 후 인계(${hospPart})`,
+          '',
+          `* 일시: ${state.date.trim() || '00/00'} · ${timePart} 인계`,
+          `* ${hospPart} ${donorPart}D ${state.round} 채집`,
+          '',
+          `- processed ${procPart} ml, product ${prodPart} ml`,
+          cbcLine,
+          `- ${timePart} 운송업체 ${courierPart} 님 인계함.`,
+          `  인계 시 온도: ${tempPart} 도`,
+          sampleLine,
+          `- CD34+ ${state.cd34}`,
+          etcLine
+        ].join('\n');
+      }
+
+      function persistHarvestSummary() {
+        if (!activeRoomId) return;
+        saveSummary(activeRoomId, {
+          harvestDone: true,
+          hospital: state.hospital.trim() || '한양대',
+          date: state.date.trim(),
+          donor: state.donor.trim() || prev.donor || '',
+          processedMl: state.processedMl.trim(),
+          productMl: state.productMl.trim(),
+          cd34: state.cd34
+        });
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'sheet-actions';
+
+      const putBtn = document.createElement('button');
+      putBtn.type = 'button';
+      putBtn.className = 'sheet-btn';
+      putBtn.textContent = '입력창에 넣기';
+      putBtn.addEventListener('click', () => {
+        persistHarvestSummary();
+        msgInputEl.value = buildHarvestText();
+        autoResizeInput();
+        updateSendBtn();
+        slotBarEl.classList.remove('open');
+        closeSheet();
+        renderChat();
+        msgInputEl.focus();
+      });
+
+      const sendNowBtn = document.createElement('button');
+      sendNowBtn.type = 'button';
+      sendNowBtn.className = 'sheet-btn primary';
+      sendNowBtn.textContent = '바로 전송';
+      sendNowBtn.addEventListener('click', () => {
+        persistHarvestSummary();
+        msgInputEl.value = buildHarvestText();
+        closeSheet();
+        sendMessage();
+      });
+
+      actions.append(putBtn, sendNowBtn);
+      container.appendChild(actions);
+    });
+  }
+
+  function openDischargeFormModal() {
+    const prev = activeRoomId ? getSummary(activeRoomId) : {};
+    const CONDITION_SAMPLES = [
+      {
+        label: '양호·밝게 응대·감사 인사',
+        text: '-음료준비하여 병실 방문함. 밝게 응대해줌\n-간밤에 잘잤고 전반적 컨디션 양호함\n-촉진제 투약 안하니 컨디션 많이 좋아진것같다 표현함\n-기증 과정이 힘들었을 텐데도\n긍정적이고 협조적으로 잘 임해주어 감사 인사 전달함'
+      }
+    ];
+
+    const today = new Date();
+    const defaultDate = String(today.getMonth() + 1).padStart(2, '0') + '/' + String(today.getDate()).padStart(2, '0');
+    const room = activeRoomId ? getRoom(activeRoomId) : null;
+    let initHosp = prev.hospital || '한양대';
+    let initDate = prev.date || formatDateWithDow(defaultDate);
+    if (room && room.title) {
+      const dm = room.title.match(/\b(\d{1,2}\/\d{1,2})\b/);
+      if (dm && !prev.date) initDate = formatDateWithDow(dm[1]);
+      if (!prev.hospital) {
+        const parts = room.title.replace(/\b\d{1,2}\/\d{1,2}\b/, '').trim().split(/\s+/);
+        if (parts[0]) initHosp = parts[0];
+      }
+    }
+
+    const state = {
+      hospital: initHosp,
+      date: initDate,
+      donor: prev.donor || '',
+      timeRange: '9:30~10:20am',
+      arriveTime: '09:30am',
+      conditionText: '',
+      eduText: '-기증 후 주의사항 설명함\n-2주간 과격한 운동·활동 제한 하도록함\n-빠른 회복 위해 충분한 수분 섭취 및 휴식 권고함\n-금연금주 당부함',
+      cbcType: prev.cbcType || '1',
+      cbcDate: prev.cbcDate || defaultDate,
+      docs: {
+        '입퇴원 확인서': true,
+        '진단서': false,
+        '기타': false
+      },
+      docsEtcText: '',
+      certDest: prev.certDest || '미정',
+      certEtcAddr: prev.certEtcAddr || '',
+      wbc: prev.wbc || '',
+      hb: prev.hb || '',
+      plt: prev.plt || '',
+      returnMethod: '대중교통'
+    };
+
+    openSheet(container => {
+      const head = document.createElement('div');
+      head.className = 'sheet-head';
+      const title = document.createElement('h3');
+      title.className = 'sheet-title';
+      title.textContent = '퇴원 보고 작성';
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'icon-btn ghost';
+      closeBtn.innerHTML = '<svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>';
+      closeBtn.addEventListener('click', closeSheet);
+      head.append(title, closeBtn);
+      container.appendChild(head);
+
+      function makeField(labelText, value, placeholder, onInput, opts = {}) {
+        const g = document.createElement('div');
+        g.className = 'field-group';
+        const lbl = document.createElement('label');
+        lbl.className = 'field-label';
+        lbl.textContent = labelText;
+        const inp = document.createElement('input');
+        inp.className = 'field-control';
+        inp.value = value;
+        inp.placeholder = placeholder;
+        if (opts.inputMode) inp.inputMode = opts.inputMode;
+        inp.addEventListener('input', () => onInput(inp.value, inp));
+        g.append(lbl, inp);
+        return { g, inp };
+      }
+
+      // 1. 병원명 · 일시 · 기증자 · 시간 정보
+      const row0 = document.createElement('div');
+      row0.className = 'inline-2col';
+      const fHosp = makeField('병원명', state.hospital, '예: 한양대', v => { state.hospital = v; });
+      const fDate = makeField('일시', state.date, '예: 12/16(수)', v => { state.date = v; });
+      row0.append(fHosp.g, fDate.g);
+      container.appendChild(row0);
+
+      const fDonor = makeField('기증자 이름', state.donor, '예: 왕승재', v => { state.donor = v; });
+      container.appendChild(fDonor.g);
+
+      const row1 = document.createElement('div');
+      row1.className = 'inline-2col';
+      const fRange = makeField('보고 시간 범위', state.timeRange, '예: 9:30~10:20am', v => { state.timeRange = v; });
+      const fArrive = makeField('병원 도착 시각', state.arriveTime, '예: 09:30am', v => { state.arriveTime = v; });
+      row1.append(fRange.g, fArrive.g);
+      container.appendChild(row1);
+
+      // 2. 1. 기증자 컨디션 (예시 버튼 + 직접 입력)
+      const condGroup = document.createElement('div');
+      condGroup.className = 'field-group';
+      const condHead = document.createElement('div');
+      condHead.style.display = 'flex';
+      condHead.style.justifyContent = 'space-between';
+      condHead.style.alignItems = 'center';
+      const condLbl = document.createElement('label');
+      condLbl.className = 'field-label';
+      condLbl.textContent = '1. 기증자 컨디션';
+      const condClr = document.createElement('button');
+      condClr.type = 'button';
+      condClr.className = 'helper-btn';
+      condClr.textContent = '비우기';
+      condHead.append(condLbl, condClr);
+
+      const condSamplesRow = document.createElement('div');
+      condSamplesRow.className = 'choice-row';
+      const condArea = document.createElement('textarea');
+      condArea.className = 'field-control';
+      condArea.rows = 5;
+      condArea.placeholder = '기증자 컨디션 입력 또는 위 예시 클릭';
+      condArea.value = state.conditionText;
+      condArea.addEventListener('input', () => { state.conditionText = condArea.value; });
+      condClr.addEventListener('click', () => { state.conditionText = ''; condArea.value = ''; });
+
+      CONDITION_SAMPLES.forEach(s => {
+        const sb = document.createElement('button');
+        sb.type = 'button';
+        sb.className = 'helper-btn';
+        sb.textContent = '+ ' + s.label;
+        sb.addEventListener('click', () => {
+          const cur = condArea.value.trim();
+          const next = cur ? (cur + '\n' + s.text) : s.text;
+          state.conditionText = next;
+          condArea.value = next;
+        });
+        condSamplesRow.appendChild(sb);
+      });
+      condGroup.append(condHead, condSamplesRow, condArea);
+      container.appendChild(condGroup);
+
+      // 3. 2. 퇴원 전 조치 및 교육
+      const eduGroup = document.createElement('div');
+      eduGroup.className = 'field-group';
+      const eduLbl = document.createElement('label');
+      eduLbl.className = 'field-label';
+      eduLbl.textContent = '2. 퇴원 전 조치 및 교육';
+      const eduArea = document.createElement('textarea');
+      eduArea.className = 'field-control';
+      eduArea.rows = 4;
+      eduArea.value = state.eduText;
+      eduArea.addEventListener('input', () => { state.eduText = eduArea.value; });
+      eduGroup.append(eduLbl, eduArea);
+      container.appendChild(eduGroup);
+
+      // 4. 3. F/U CBC (입원 인계와 동일)
+      const cbcDateWrap = makeField('F/U CBC 날짜 (협조병원 / 원내 선택 시)', state.cbcDate, '예: 12/17', v => { state.cbcDate = v; });
+      cbcDateWrap.g.style.display = (state.cbcType === '2' || state.cbcType === '3') ? 'flex' : 'none';
+      const cbcGroup = document.createElement('div');
+      cbcGroup.className = 'field-group';
+      const cbcLbl = document.createElement('label');
+      cbcLbl.className = 'field-label';
+      cbcLbl.textContent = '3. F/U CBC';
+      const cbcRow = document.createElement('div');
+      cbcRow.className = 'choice-row';
+      const cbcBtns = [];
+      [
+        { value: '1', label: '미정 (자택 인근 외부 의료기관)' },
+        { value: '2', label: '그라신 협조병원' },
+        { value: '3', label: '원내' }
+      ].forEach(opt => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'choice-chip' + (opt.value === state.cbcType ? ' active' : '');
+        b.textContent = opt.label;
+        b.addEventListener('click', () => {
+          cbcBtns.forEach(x => x.classList.remove('active'));
+          b.classList.add('active');
+          state.cbcType = opt.value;
+          cbcDateWrap.g.style.display = (opt.value === '2' || opt.value === '3') ? 'flex' : 'none';
+        });
+        cbcBtns.push(b);
+        cbcRow.appendChild(b);
+      });
+      cbcGroup.append(cbcLbl, cbcRow);
+      container.append(cbcGroup, cbcDateWrap.g);
+
+      // 5. 4. 기타 (필요 서류 선택 + 증서발행주소)
+      const secEtc = document.createElement('div');
+      secEtc.className = 'sub-section';
+      secEtc.textContent = '4. 기타';
+      container.appendChild(secEtc);
+
+      const docGroup = document.createElement('div');
+      docGroup.className = 'field-group';
+      const docLbl = document.createElement('label');
+      docLbl.className = 'field-label';
+      docLbl.textContent = '필요 서류 (중복 선택 가능)';
+      const docRow = document.createElement('div');
+      docRow.className = 'choice-row';
+      const fDocEtc = makeField('기타 필요 서류 입력', state.docsEtcText, '기타 서류명 입력', v => { state.docsEtcText = v; });
+      fDocEtc.g.style.display = 'none';
+
+      Object.keys(state.docs).forEach(k => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'choice-chip' + (state.docs[k] ? ' active' : '');
+        b.textContent = k;
+        b.addEventListener('click', () => {
+          state.docs[k] = !state.docs[k];
+          b.classList.toggle('active', state.docs[k]);
+          if (k === '기타') fDocEtc.g.style.display = state.docs['기타'] ? 'flex' : 'none';
+        });
+        docRow.appendChild(b);
+      });
+      docGroup.append(docLbl, docRow);
+      container.append(docGroup, fDocEtc.g);
+
+      const certAddrWrap = makeField('수령지 주소', state.certEtcAddr, '예: 울산남구 남산로 338번길 23, 3층', v => { state.certEtcAddr = v; });
+      certAddrWrap.g.style.display = state.certDest !== '미정' ? 'flex' : 'none';
+      const certGroup = document.createElement('div');
+      certGroup.className = 'field-group';
+      const certLbl = document.createElement('label');
+      certLbl.className = 'field-label';
+      certLbl.textContent = '기증증서 수령지';
+      const certRow = document.createElement('div');
+      certRow.className = 'choice-row';
+      const certBtns = [];
+      ['미정', '현주소', '회사', '기타'].forEach(opt => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'choice-chip' + (opt === state.certDest ? ' active' : '');
+        b.textContent = opt;
+        b.addEventListener('click', () => {
+          certBtns.forEach(x => x.classList.remove('active'));
+          b.classList.add('active');
+          state.certDest = opt;
+          certAddrWrap.g.style.display = opt !== '미정' ? 'flex' : 'none';
+        });
+        certBtns.push(b);
+        certRow.appendChild(b);
+      });
+      certGroup.append(certLbl, certRow);
+      container.append(certGroup, certAddrWrap.g);
+
+      // 6. 5. 검사 결과 (Post)
+      const secLab = document.createElement('div');
+      secLab.className = 'sub-section';
+      secLab.textContent = '5. 검사 결과 (Post)';
+      container.appendChild(secLab);
+
+      const rowLab = document.createElement('div');
+      rowLab.style.display = 'grid';
+      rowLab.style.gridTemplateColumns = '1fr 1fr 1fr';
+      rowLab.style.gap = '6px';
+      const fWbc = makeField('WBC (10³/μL)', state.wbc, '54.36', v => { state.wbc = v; }, { inputMode: 'decimal' });
+      const fHb = makeField('Hb (g/dL)', state.hb, '9.6', v => { state.hb = v; }, { inputMode: 'decimal' });
+      const fPlt = makeField('PLT (K)', state.plt, '76', v => { state.plt = v; }, { inputMode: 'decimal' });
+      rowLab.append(fWbc.g, fHb.g, fPlt.g);
+      container.appendChild(rowLab);
+
+      const fRet = makeField('귀가 방법', state.returnMethod, '대중교통', v => { state.returnMethod = v; });
+      container.appendChild(fRet.g);
+
+      function buildDischargeText() {
+        const pickedDocs = [];
+        if (state.docs['입퇴원 확인서']) pickedDocs.push('입퇴원 확인서');
+        if (state.docs['진단서']) pickedDocs.push('진단서');
+        if (state.docs['기타']) pickedDocs.push(state.docsEtcText.trim() || '기타');
+        const docsPart = pickedDocs.length ? pickedDocs.join(', ') : '없음';
+
+        let certPart = state.certDest;
+        if (state.certDest !== '미정') {
+          const addr = state.certEtcAddr.trim();
+          certPart = addr ? `${state.certDest} : ${addr}` : state.certDest;
+        }
+
+        let cbcPart = '미정 (자택 인근 외부 의료기관)';
+        if (state.cbcType === '2') cbcPart = (state.cbcDate.trim() || '00/00') + ' 그라신 협조병원';
+        else if (state.cbcType === '3') cbcPart = '원내 ' + (state.cbcDate.trim() || '00/00');
+
+        const hospPart = state.hospital.trim() || '한양대';
+        const donorPart = state.donor.trim() || '000';
+        return [
+          `■ 퇴원 보고(${hospPart})`,
+          '',
+          `* 일시: ${state.date.trim() || '00/00'} · ${state.timeRange.trim() || '9:30~10:20am'}`,
+          `* ${hospPart} ${donorPart}D 채집`,
+          '',
+          `-${state.arriveTime.trim() || '09:30am'} 병원 도착후 퇴원비, 입퇴원 확인서 정산후 병실 방문함`,
+          '',
+          '1. 기증자 컨디션',
+          state.conditionText.trim() || '-',
+          '',
+          '2. 퇴원 전 조치 및 교육',
+          state.eduText.trim(),
+          '',
+          '3. F/U CBC',
+          `- F/U CBC: ${cbcPart}`,
+          '',
+          '4. 기타',
+          `-필요 서류: ${docsPart}`,
+          `-기증증서 수령지: ${certPart}`,
+          '',
+          '5. 검사 결과 (Post)',
+          `-WBC: ${state.wbc.trim() || '00'} 10³ /μL`,
+          `-Hb: ${state.hb.trim() || '00'} g/dL`,
+          `-PLT: ${state.plt.trim() || '00'} K`,
+          '',
+          `기증자 ${state.returnMethod.trim() || '대중교통'} 이용하여 귀가하였습니다.`
+        ].join('\n');
+      }
+
+      function persistDischargeSummary() {
+        if (!activeRoomId) return;
+        let cbcSummary = '미정';
+        if (state.cbcType === '2') cbcSummary = (state.cbcDate.trim() || '00/00') + ' 협조병원';
+        else if (state.cbcType === '3') cbcSummary = '원내 ' + (state.cbcDate.trim() || '00/00');
+        let certSummary = state.certDest;
+        if (state.certDest !== '미정' && state.certEtcAddr.trim()) certSummary = state.certDest + ' : ' + state.certEtcAddr.trim();
+        saveSummary(activeRoomId, {
+          dischargeDone: true,
+          hospital: state.hospital.trim() || '한양대',
+          date: state.date.trim(),
+          donor: state.donor.trim() || prev.donor || '',
+          cbcType: state.cbcType,
+          cbcDate: state.cbcDate.trim(),
+          cbcSummary,
+          certDest: state.certDest,
+          certEtcAddr: state.certEtcAddr.trim(),
+          certSummary,
+          wbc: state.wbc.trim(),
+          hb: state.hb.trim(),
+          plt: state.plt.trim()
+        });
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'sheet-actions';
+
+      const putBtn = document.createElement('button');
+      putBtn.type = 'button';
+      putBtn.className = 'sheet-btn';
+      putBtn.textContent = '입력창에 넣기';
+      putBtn.addEventListener('click', () => {
+        persistDischargeSummary();
+        msgInputEl.value = buildDischargeText();
+        autoResizeInput();
+        updateSendBtn();
+        slotBarEl.classList.remove('open');
+        closeSheet();
+        renderChat();
+        msgInputEl.focus();
+      });
+
+      const sendNowBtn = document.createElement('button');
+      sendNowBtn.type = 'button';
+      sendNowBtn.className = 'sheet-btn primary';
+      sendNowBtn.textContent = '바로 전송';
+      sendNowBtn.addEventListener('click', () => {
+        persistDischargeSummary();
+        msgInputEl.value = buildDischargeText();
+        closeSheet();
+        sendMessage();
+      });
+
+      actions.append(putBtn, sendNowBtn);
+      container.appendChild(actions);
+    });
+  }
+
+  function openExportModal(room, text) {
+    openSheet(container => {
+      const head = document.createElement('div');
+      head.className = 'sheet-head';
+      const title = document.createElement('h3');
+      title.className = 'sheet-title';
+      title.textContent = '보고 내역 모아보기';
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'icon-btn ghost';
+      closeBtn.innerHTML = '<svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>';
+      closeBtn.addEventListener('click', closeSheet);
+      head.append(title, closeBtn);
+      container.appendChild(head);
+
+      const g = document.createElement('div');
+      g.className = 'field-group';
+      const lbl = document.createElement('label');
+      lbl.className = 'field-label';
+      lbl.textContent = '아래 내용을 길게 눌러 복사해서 쓰실 수 있어요';
+      const ta = document.createElement('textarea');
+      ta.className = 'field-control';
+      ta.readOnly = true;
+      ta.style.minHeight = '220px';
+      ta.style.userSelect = 'text';
+      ta.style.webkitUserSelect = 'text';
+      ta.value = text;
+      g.append(lbl, ta);
+      container.appendChild(g);
+
+      const actions = document.createElement('div');
+      actions.className = 'sheet-actions';
+      const selBtn = document.createElement('button');
+      selBtn.type = 'button';
+      selBtn.className = 'sheet-btn';
+      selBtn.textContent = '전체 선택';
+      selBtn.addEventListener('click', () => {
+        ta.focus();
+        ta.select();
+      });
+      const okBtn = document.createElement('button');
+      okBtn.type = 'button';
+      okBtn.className = 'sheet-btn primary';
+      okBtn.textContent = '닫기';
+      okBtn.addEventListener('click', closeSheet);
+      actions.append(selBtn, okBtn);
+      container.appendChild(actions);
+    });
+  }
+
+  // Modals
+  function openSheet(buildFn) {
+    sheetEl.innerHTML = '';
+    buildFn(sheetEl);
+    backdropEl.classList.add('open');
+  }
+  function closeSheet() {
+    backdropEl.classList.remove('open');
+  }
+  backdropEl.addEventListener('click', (e) => {
+    if (e.target === backdropEl) closeSheet();
+  });
+
+  function openRoomModal(existingRoom) {
+    openSheet(container => {
+      const head = document.createElement('div');
+      head.className = 'sheet-head';
+      const title = document.createElement('h3');
+      title.className = 'sheet-title';
+      title.textContent = existingRoom ? '일정방 설정' : '새 일정방 만들기';
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'icon-btn ghost';
+      closeBtn.innerHTML = '<svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>';
+      closeBtn.addEventListener('click', closeSheet);
+      head.append(title, closeBtn);
+      container.appendChild(head);
+
+      const g1 = document.createElement('div');
+      g1.className = 'field-group';
+      g1.innerHTML = '<label class="field-label">일정 · 장소 · 담당자</label>';
+      const titleInp = document.createElement('input');
+      titleInp.className = 'field-control';
+      titleInp.placeholder = '예: 12/22 삼성서울 이지혜';
+      titleInp.value = existingRoom ? existingRoom.title : '';
+      g1.appendChild(titleInp);
+
+      const g2 = document.createElement('div');
+      g2.className = 'field-group';
+      g2.innerHTML = '<label class="field-label">참여자 (쉼표로 구분)</label>';
+      const memInp = document.createElement('input');
+      memInp.className = 'field-control';
+      memInp.placeholder = '예: 리나, 이지혜';
+      memInp.value = existingRoom ? (existingRoom.members || []).join(', ') : '리나, 이지혜';
+      g2.appendChild(memInp);
+
+      container.append(g1, g2);
+
+      const actions = document.createElement('div');
+      actions.className = 'sheet-actions';
+
+      if (existingRoom) {
+        const toggleDoneBtn = document.createElement('button');
+        toggleDoneBtn.type = 'button';
+        toggleDoneBtn.className = 'sheet-btn';
+        toggleDoneBtn.textContent = existingRoom.status === 'done' ? '진행 중으로' : '일정 완료';
+        toggleDoneBtn.addEventListener('click', () => {
+          existingRoom.status = existingRoom.status === 'done' ? 'active' : 'done';
+          saveRoom(existingRoom);
+          closeSheet();
+          renderRooms();
+          renderChat();
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'sheet-btn danger';
+        delBtn.textContent = '방 삭제';
+        delBtn.addEventListener('click', () => {
+          const ids = getRoomIds().filter(id => id !== existingRoom.id);
+          saveRoomIds(ids);
+          localStorage.removeItem(ROOM_PREFIX + existingRoom.id);
+          localStorage.removeItem(MSGS_PREFIX + existingRoom.id);
+          if (activeRoomId === existingRoom.id) {
+            activeRoomId = null;
+            sessionStorage.removeItem(ACTIVE_ROOM_SESSION_KEY);
+            appEl.classList.remove('in-chat');
+          }
+          closeSheet();
+          renderRooms();
+          renderChat();
+          showToast('일정방을 삭제했어요');
+        });
+        actions.append(toggleDoneBtn, delBtn);
+      }
+
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'sheet-btn primary';
+      saveBtn.textContent = existingRoom ? '저장' : '만들기';
+      saveBtn.addEventListener('click', () => {
+        const t = titleInp.value.trim();
+        if (!t) { showToast('방 이름을 입력해 주세요'); return; }
+        const members = memInp.value.split(',').map(s => s.trim()).filter(Boolean);
+        if (!members.length) members.push('리나');
+
+        if (existingRoom) {
+          existingRoom.title = t;
+          existingRoom.members = members;
+          saveRoom(existingRoom);
+          closeSheet();
+          renderRooms();
+          renderChat();
+          showToast('방 정보를 바꿨어요');
+        } else {
+          const id = 'room_' + Date.now();
+          const room = { id, title: t, members, status: 'active', updatedAt: Date.now() };
+          const ids = getRoomIds();
+          ids.unshift(id);
+          saveRoomIds(ids);
+          saveRoom(room);
+          saveMsgs(id, []);
+          closeSheet();
+          openRoom(id);
+          showToast('새 일정방을 만들었어요');
+        }
+      });
+      actions.appendChild(saveBtn);
+      container.appendChild(actions);
+    });
+  }
+
+  function openTemplateManageModal() {
+    openSheet(container => {
+      const head = document.createElement('div');
+      head.className = 'sheet-head';
+      const title = document.createElement('h3');
+      title.className = 'sheet-title';
+      title.textContent = '루틴 고정멘트 관리';
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'icon-btn ghost';
+      closeBtn.innerHTML = '<svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>';
+      closeBtn.addEventListener('click', closeSheet);
+      head.append(title, closeBtn);
+      container.appendChild(head);
+
+      const listEl = document.createElement('div');
+      listEl.className = 'tpl-manage-list';
+      const tpls = getTemplates();
+
+      tpls.forEach(tpl => {
+        const item = document.createElement('div');
+        item.className = 'tpl-manage-item';
+
+        const top = document.createElement('div');
+        top.className = 'tpl-manage-top';
+        const name = document.createElement('div');
+        name.className = 'tpl-manage-name';
+        name.textContent = tpl.label;
+
+        const btns = document.createElement('div');
+        btns.style.display = 'flex';
+        btns.style.gap = '6px';
+
+        if (tpl.kind === 'form_admission' || tpl.kind === 'form_harvest' || tpl.kind === 'form_discharge') {
+          const badge = document.createElement('span');
+          badge.className = 'tag';
+          badge.textContent = '전용 양식';
+          btns.appendChild(badge);
+        } else {
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'msg-act-btn';
+          editBtn.textContent = '수정';
+          editBtn.addEventListener('click', () => openTemplateEditModal(tpl));
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'msg-act-btn danger';
+          delBtn.textContent = '삭제';
+          delBtn.addEventListener('click', () => {
+            const next = getTemplates().filter(x => x.id !== tpl.id);
+            saveTemplates(next);
+            renderTemplates();
+            openTemplateManageModal();
+            showToast('고정멘트를 삭제했어요');
+          });
+          btns.append(editBtn, delBtn);
+        }
+
+        top.append(name, btns);
+
+        const body = document.createElement('div');
+        body.className = 'tpl-manage-body';
+        if (tpl.kind === 'form_admission') body.textContent = '날짜·기증자·병실·NRS·서류·CBC·그라신·Inlet 체크 폼';
+        else if (tpl.kind === 'form_harvest') body.textContent = '용량·CBC/TNC·운송 인계·온도·요청샘플·CD34+·기타사항 체크 폼';
+        else if (tpl.kind === 'form_discharge') body.textContent = '시간·컨디션·교육·추후관리·서류·증서주소·Post 검사결과 폼';
+        else body.textContent = tpl.body;
+
+        item.append(top, body);
+        listEl.appendChild(item);
+      });
+
+      container.appendChild(listEl);
+
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'sheet-btn primary';
+      addBtn.textContent = '+ 새 고정멘트 추가';
+      addBtn.addEventListener('click', () => openTemplateEditModal(null));
+      container.appendChild(addBtn);
+    });
+  }
+
+  function openTemplateEditModal(existingTpl) {
+    openSheet(container => {
+      const head = document.createElement('div');
+      head.className = 'sheet-head';
+      const title = document.createElement('h3');
+      title.className = 'sheet-title';
+      title.textContent = existingTpl ? '고정멘트 수정' : '새 고정멘트 추가';
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'icon-btn ghost';
+      closeBtn.innerHTML = '<svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>';
+      closeBtn.addEventListener('click', openTemplateManageModal);
+      head.append(title, closeBtn);
+      container.appendChild(head);
+
+      const g1 = document.createElement('div');
+      g1.className = 'field-group';
+      g1.innerHTML = '<label class="field-label">버튼 이름</label>';
+      const labelInp = document.createElement('input');
+      labelInp.className = 'field-control';
+      labelInp.placeholder = '예: 검체 전달';
+      labelInp.value = existingTpl ? existingTpl.label : '';
+      g1.appendChild(labelInp);
+
+      const g2 = document.createElement('div');
+      g2.className = 'field-group';
+      g2.innerHTML = '<label class="field-label">멘트 내용 ({항목:기본값} 형식으로 숫자·칸 삽입)</label>';
+      const bodyInp = document.createElement('textarea');
+      bodyInp.className = 'field-control';
+      bodyInp.placeholder = '예: 검체 {수량:0}개 전달 완료 ({시각:14:00})';
+      bodyInp.value = existingTpl ? existingTpl.body : '';
+      g2.appendChild(bodyInp);
+
+      const helpers = document.createElement('div');
+      helpers.className = 'helper-row';
+      [
+        { label: '+ 숫자(수량)', token: '{수량:0}' },
+        { label: '+ 숫자(금액)', token: '{금액:0}' },
+        { label: '+ 시각', token: '{시각:10:00}' },
+        { label: '+ 장소/내용', token: '{내용:입력}' }
+      ].forEach(h => {
+        const hb = document.createElement('button');
+        hb.type = 'button';
+        hb.className = 'helper-btn';
+        hb.textContent = h.label;
+        hb.addEventListener('click', () => {
+          const start = bodyInp.selectionStart ?? bodyInp.value.length;
+          const end = bodyInp.selectionEnd ?? bodyInp.value.length;
+          bodyInp.value = bodyInp.value.slice(0, start) + h.token + bodyInp.value.slice(end);
+          bodyInp.focus();
+        });
+        helpers.appendChild(hb);
+      });
+      g2.appendChild(helpers);
+
+      container.append(g1, g2);
+
+      const actions = document.createElement('div');
+      actions.className = 'sheet-actions';
+
+      const backBtn = document.createElement('button');
+      backBtn.type = 'button';
+      backBtn.className = 'sheet-btn';
+      backBtn.textContent = '취소';
+      backBtn.addEventListener('click', openTemplateManageModal);
+
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'sheet-btn primary';
+      saveBtn.textContent = '저장';
+      saveBtn.addEventListener('click', () => {
+        const l = labelInp.value.trim();
+        const b = bodyInp.value.trim();
+        if (!l || !b) { showToast('이름과 내용을 모두 입력해 주세요'); return; }
+        const tpls = getTemplates();
+        if (existingTpl) {
+          const idx = tpls.findIndex(x => x.id === existingTpl.id);
+          if (idx !== -1) { tpls[idx].label = l; tpls[idx].body = b; }
+        } else {
+          tpls.push({ id: 'tpl_' + Date.now(), label: l, body: b });
+        }
+        saveTemplates(tpls);
+        renderTemplates();
+        openTemplateManageModal();
+        showToast('고정멘트를 저장했어요');
+      });
+
+      actions.append(backBtn, saveBtn);
+      container.appendChild(actions);
+    });
+  }
+
+  // Event listeners
+  document.getElementById('btnNewRoom').addEventListener('click', () => openRoomModal(null));
+  document.getElementById('btnBack').addEventListener('click', () => {
+    appEl.classList.remove('in-chat');
+    renderRooms();
+  });
+  document.getElementById('btnEditRoom').addEventListener('click', () => {
+    const room = activeRoomId ? getRoom(activeRoomId) : null;
+    if (room) openRoomModal(room);
+  });
+  document.getElementById('btnCopyRoom').addEventListener('click', () => {
+    const room = activeRoomId ? getRoom(activeRoomId) : null;
+    if (!room) return;
+    const msgs = getMsgs(room.id);
+    if (!msgs.length) { showToast('모아볼 보고가 아직 없어요'); return; }
+    const text = '[' + room.title + ']\n' + msgs.map(m => '(' + formatTime(m.ts) + ') ' + m.sender + ': ' + m.text).join('\n');
+    openExportModal(room, text);
+  });
+  document.getElementById('btnCloseSlots').addEventListener('click', () => {
+    slotBarEl.classList.remove('open');
+  });
+
+  filterRowEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-filter]');
+    if (!btn) return;
+    currentFilter = btn.dataset.filter;
+    filterRowEl.querySelectorAll('.pill').forEach(p => p.classList.toggle('active', p === btn));
+    renderRooms();
+  });
+
+  msgInputEl.addEventListener('input', () => {
+    autoResizeInput();
+    updateSendBtn();
+  });
+  msgInputEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (!btnSendEl.disabled) sendMessage();
+    }
+  });
+  btnSendEl.addEventListener('click', sendMessage);
+
+  // Init render
+  renderRooms();
+  if (activeRoomId && getRoom(activeRoomId)) {
+    openRoom(activeRoomId);
+  } else if (window.innerWidth >= 768) {
+    const firstId = getRoomIds()[0];
+    if (firstId) {
+      activeRoomId = firstId;
+      renderChat();
+      renderTemplates();
+    }
+  } else {
+    renderTemplates();
+  }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
