@@ -875,19 +875,25 @@
   <section class="pane-rooms">
     <header class="top-bar">
       <div class="top-bar-left">
-        <img src="_platform/pictures/chat-calendar.png" alt="" style="width:32px;height:32px;flex-shrink:0;">
+        <img src="./icon.svg" alt="" style="width:30px;height:30px;border-radius:8px;flex-shrink:0;">
         <h1 class="page-title">출장 보고 톡</h1>
       </div>
-      <button class="icon-btn primary" id="btnNewRoom" type="button">
-        <svg class="glyph" aria-hidden="true"><use href="#glyph-plus"></use></svg>
-        <span>새 일정방</span>
-      </button>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button class="icon-btn ghost" id="btnNotify" type="button" title="새 메시지 알림 설정" style="min-width:44px;padding:0 10px;font-size:13px;">🔔</button>
+        <button class="icon-btn primary" id="btnNewRoom" type="button">
+          <svg class="glyph" aria-hidden="true"><use href="#glyph-plus"></use></svg>
+          <span>새 일정방</span>
+        </button>
+      </div>
     </header>
 
-    <div class="filter-row" id="filterRow">
-      <button class="pill active" data-filter="active" type="button">진행 중</button>
-      <button class="pill" data-filter="done" type="button">완료</button>
-      <button class="pill" data-filter="all" type="button">전체</button>
+    <div class="filter-row" id="filterRow" style="justify-content:space-between;align-items:center;">
+      <div style="display:flex;gap:6px;">
+        <button class="pill active" data-filter="active" type="button">진행 중</button>
+        <button class="pill" data-filter="done" type="button">완료</button>
+        <button class="pill" data-filter="all" type="button">전체</button>
+      </div>
+      <span id="liveBadge" style="font-size:12px;font-weight:600;color:var(--quiet);white-space:nowrap;padding-right:4px;">● 연결 중</span>
     </div>
 
     <div class="rooms-scroll" id="roomsList"></div>
@@ -3202,84 +3208,167 @@
   } else {
     renderTemplates();
   }
-  // Realtime Firebase listener
-  if (fbDb) {
-    fbDb.ref(FB_ROOT).on('value', (snap) => {
-      const data = snap.val();
-      if (!data) {
-        // First time: push local seed data to remote DB
-        const initIds = getRoomIds();
-        const initRooms = {};
-        const initMsgs = {};
-        const initSums = {};
-        initIds.forEach(id => {
-          const r = getRoom(id);
-          if (r) initRooms[id] = r;
-          initMsgs[id] = getMsgs(id);
-          const s = getSummary(id);
-          if (s && Object.keys(s).length) initSums[id] = s;
-        });
-        fbDb.ref(FB_ROOT).set({
-          roomIds: initIds,
-          rooms: initRooms,
-          msgs: initMsgs,
-          summaries: initSums,
-          templates: getTemplates()
-        }).catch(err => console.warn('FB seed err:', err));
+  // Realtime Firebase listener + Notifications
+  const liveBadgeEl = document.getElementById('liveBadge');
+  const btnNotifyEl = document.getElementById('btnNotify');
+  const NOTIFY_KEY = 'trc_notify_enabled';
+  let initialRemoteLoaded = false;
+  let knownMsgIds = new Set();
+
+  function updateLiveBadge(connected) {
+    if (!liveBadgeEl) return;
+    liveBadgeEl.textContent = connected ? '● 실시간' : '● 오프라인';
+    liveBadgeEl.style.color = connected ? 'var(--green)' : 'var(--amber)';
+  }
+  function updateNotifyBtn() {
+    if (!btnNotifyEl) return;
+    const on = localStorage.getItem(NOTIFY_KEY) === '1' && ('Notification' in window) && Notification.permission === 'granted';
+    btnNotifyEl.textContent = on ? '🔔 ON' : '🔔';
+    btnNotifyEl.style.opacity = on ? '1' : '0.7';
+  }
+  if (btnNotifyEl) {
+    updateNotifyBtn();
+    btnNotifyEl.addEventListener('click', async () => {
+      if (!('Notification' in window)) {
+        showToast('홈 화면에 앱을 추가하면 알림을 쓸 수 있어요 (아이폰 Safari / 안드로이드 Chrome)');
         return;
       }
+      if (localStorage.getItem(NOTIFY_KEY) === '1' && Notification.permission === 'granted') {
+        localStorage.setItem(NOTIFY_KEY, '0');
+        updateNotifyBtn();
+        showToast('알림을 껐어요');
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted') {
+        localStorage.setItem(NOTIFY_KEY, '1');
+        updateNotifyBtn();
+        showToast('알림이 켜졌어요!');
+      } else {
+        showToast('브라우저 설정에서 알림을 허용해 주세요');
+      }
+    });
+  }
+  function notifyNewMsg(roomTitle, msg) {
+    if (localStorage.getItem(NOTIFY_KEY) !== '1') return;
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const body = (msg.sender || '동료') + ': ' + String(msg.text || '').replace(/\s+/g, ' ').slice(0, 80);
+    const opts = { body, icon: './icon.svg', badge: './icon.svg', tag: 'trc-' + (msg.id || Date.now()) };
+    if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+      navigator.serviceWorker.ready.then(reg => reg.showNotification(roomTitle || '출장 보고 톡', opts)).catch(() => {
+        try { new Notification(roomTitle || '출장 보고 톡', opts); } catch {}
+      });
+    } else {
+      try { new Notification(roomTitle || '출장 보고 톡', opts); } catch {}
+    }
+  }
 
-      fbSuppressEcho = true;
-      try {
-        const remoteIds = Array.isArray(data.roomIds)
-          ? data.roomIds.filter(Boolean)
-          : (data.roomIds && typeof data.roomIds === 'object' ? Object.values(data.roomIds).filter(Boolean) : []);
-        localStorage.setItem(ROOMS_INDEX_KEY, JSON.stringify(remoteIds));
+  function applyRemoteSnapshot(snap) {
+    const data = snap.val();
+    if (!data) {
+      const initIds = getRoomIds();
+      const initRooms = {};
+      const initMsgs = {};
+      const initSums = {};
+      initIds.forEach(id => {
+        const r = getRoom(id);
+        if (r) initRooms[id] = r;
+        initMsgs[id] = getMsgs(id);
+        const s = getSummary(id);
+        if (s && Object.keys(s).length) initSums[id] = s;
+      });
+      fbDb.ref(FB_ROOT).set({
+        roomIds: initIds,
+        rooms: initRooms,
+        msgs: initMsgs,
+        summaries: initSums,
+        templates: getTemplates()
+      }).catch(err => console.warn('FB seed err:', err));
+      return;
+    }
 
-        if (data.rooms && typeof data.rooms === 'object') {
-          Object.keys(data.rooms).forEach(id => {
-            if (data.rooms[id]) {
-              localStorage.setItem(ROOM_PREFIX + id, JSON.stringify(data.rooms[id]));
+    const newIncoming = [];
+    fbSuppressEcho = true;
+    try {
+      const remoteIds = Array.isArray(data.roomIds)
+        ? data.roomIds.filter(Boolean)
+        : (data.roomIds && typeof data.roomIds === 'object' ? Object.values(data.roomIds).filter(Boolean) : []);
+      localStorage.setItem(ROOMS_INDEX_KEY, JSON.stringify(remoteIds));
+
+      if (data.rooms && typeof data.rooms === 'object') {
+        Object.keys(data.rooms).forEach(id => {
+          if (data.rooms[id]) {
+            localStorage.setItem(ROOM_PREFIX + id, JSON.stringify(data.rooms[id]));
+          }
+        });
+      }
+      if (data.msgs && typeof data.msgs === 'object') {
+        Object.keys(data.msgs).forEach(id => {
+          const raw = data.msgs[id];
+          const arr = Array.isArray(raw) ? raw.filter(Boolean) : (raw && typeof raw === 'object' ? Object.values(raw).filter(Boolean) : []);
+          arr.forEach(m => {
+            if (m && m.id && !knownMsgIds.has(m.id)) {
+              knownMsgIds.add(m.id);
+              if (initialRemoteLoaded && m.sender !== mySender) {
+                const rm = (data.rooms && data.rooms[id]) || getRoom(id);
+                newIncoming.push({ roomTitle: rm ? rm.title : '출장 보고 톡', msg: m });
+              }
             }
           });
-        }
-        if (data.msgs && typeof data.msgs === 'object') {
-          Object.keys(data.msgs).forEach(id => {
-            const raw = data.msgs[id];
-            const arr = Array.isArray(raw) ? raw.filter(Boolean) : (raw && typeof raw === 'object' ? Object.values(raw).filter(Boolean) : []);
-            localStorage.setItem(MSGS_PREFIX + id, JSON.stringify(arr));
-          });
-        }
-        if (data.summaries && typeof data.summaries === 'object') {
-          Object.keys(data.summaries).forEach(id => {
-            if (data.summaries[id]) {
-              localStorage.setItem(SUMMARY_PREFIX + id, JSON.stringify(data.summaries[id]));
-            }
-          });
-        }
-        if (data.templates) {
-          const tplArr = Array.isArray(data.templates)
-            ? data.templates.filter(Boolean)
-            : (typeof data.templates === 'object' ? Object.values(data.templates).filter(Boolean) : []);
-          if (tplArr.length) localStorage.setItem(TPL_KEY, JSON.stringify(tplArr));
-        }
-      } finally {
-        fbSuppressEcho = false;
+          localStorage.setItem(MSGS_PREFIX + id, JSON.stringify(arr));
+        });
       }
+      if (data.summaries && typeof data.summaries === 'object') {
+        Object.keys(data.summaries).forEach(id => {
+          if (data.summaries[id]) {
+            localStorage.setItem(SUMMARY_PREFIX + id, JSON.stringify(data.summaries[id]));
+          }
+        });
+      }
+      if (data.templates) {
+        const tplArr = Array.isArray(data.templates)
+          ? data.templates.filter(Boolean)
+          : (typeof data.templates === 'object' ? Object.values(data.templates).filter(Boolean) : []);
+        if (tplArr.length) localStorage.setItem(TPL_KEY, JSON.stringify(tplArr));
+      }
+    } finally {
+      fbSuppressEcho = false;
+    }
 
-      const wasNearBottom = (chatScrollEl.scrollHeight - chatScrollEl.scrollTop - chatScrollEl.clientHeight) < 120;
-      renderRooms();
-      if (activeRoomId && !getRoom(activeRoomId)) {
-        activeRoomId = null;
-        sessionStorage.removeItem(ACTIVE_ROOM_SESSION_KEY);
-        appEl.classList.remove('in-chat');
+    initialRemoteLoaded = true;
+    updateLiveBadge(true);
+    const wasNearBottom = (chatScrollEl.scrollHeight - chatScrollEl.scrollTop - chatScrollEl.clientHeight) < 120;
+    renderRooms();
+    if (activeRoomId && !getRoom(activeRoomId)) {
+      activeRoomId = null;
+      sessionStorage.removeItem(ACTIVE_ROOM_SESSION_KEY);
+      appEl.classList.remove('in-chat');
+    }
+    renderChat();
+    renderTemplates();
+    if (wasNearBottom) {
+      chatScrollEl.scrollTop = chatScrollEl.scrollHeight;
+    }
+    newIncoming.forEach(item => {
+      if (document.hidden || item.msg.sender !== mySender) {
+        notifyNewMsg(item.roomTitle, item.msg);
       }
-      renderChat();
-      renderTemplates();
-      if (wasNearBottom) {
-        chatScrollEl.scrollTop = chatScrollEl.scrollHeight;
-      }
-    }, (err) => console.warn('FB listen err:', err));
+    });
+  }
+
+  if (fbDb) {
+    fbDb.ref('.info/connected').on('value', (s) => updateLiveBadge(!!s.val()));
+    fbDb.ref(FB_ROOT).on('value', applyRemoteSnapshot, (err) => {
+      console.warn('FB listen err:', err);
+      updateLiveBadge(false);
+    });
+    const refreshOnReturn = () => {
+      if (!document.hidden) fbDb.ref(FB_ROOT).once('value').then(applyRemoteSnapshot).catch(() => {});
+    };
+    document.addEventListener('visibilitychange', refreshOnReturn);
+    window.addEventListener('focus', refreshOnReturn);
+  } else {
+    updateLiveBadge(false);
   }
 
   if ('serviceWorker' in navigator) {
