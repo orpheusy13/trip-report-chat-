@@ -8,6 +8,8 @@
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#17A169">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <style>
   :root {
     --ground: #F6F7F9;
@@ -393,8 +395,9 @@
     text-align: left;
   }
   .msg-row.mine .msg-bubble {
-    background: var(--key);
-    color: var(--on-key);
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--fill-hover);
   }
   .msg-time {
     font-size: 11px;
@@ -1025,6 +1028,38 @@
 
   seedIfEmpty();
 
+  // Firebase Realtime Database sync
+  const FIREBASE_CONFIG = {
+    apiKey: "AIzaSyBFaMd-ZN6eP4Blhb6LslMo4WO_Pap_GLg",
+    authDomain: "report-chat-c4aae.firebaseapp.com",
+    databaseURL: "https://report-chat-c4aae-default-rtdb.firebaseio.com",
+    projectId: "report-chat-c4aae",
+    storageBucket: "report-chat-c4aae.firebasestorage.app",
+    messagingSenderId: "200266402110",
+    appId: "1:200266402110:web:73304506b24f225982046f"
+  };
+  const FB_ROOT = 'trip_report_v1';
+  let fbDb = null;
+  let fbSuppressEcho = false;
+  try {
+    if (window.firebase && !firebase.apps.length) {
+      firebase.initializeApp(FIREBASE_CONFIG);
+    }
+    if (window.firebase) {
+      fbDb = firebase.database();
+    }
+  } catch (e) {
+    console.warn('Firebase init failed:', e);
+  }
+  function fbSet(path, val) {
+    if (!fbDb || fbSuppressEcho) return;
+    fbDb.ref(FB_ROOT + '/' + path).set(val).catch(err => console.warn('FB write err:', err));
+  }
+  function fbRemove(path) {
+    if (!fbDb || fbSuppressEcho) return;
+    fbDb.ref(FB_ROOT + '/' + path).remove().catch(err => console.warn('FB remove err:', err));
+  }
+
   // State helpers
   function getRoomIds() {
     try { return JSON.parse(localStorage.getItem(ROOMS_INDEX_KEY)) || []; }
@@ -1032,6 +1067,7 @@
   }
   function saveRoomIds(ids) {
     localStorage.setItem(ROOMS_INDEX_KEY, JSON.stringify(ids));
+    fbSet('roomIds', ids);
   }
   function getRoom(id) {
     try { return JSON.parse(localStorage.getItem(ROOM_PREFIX + id)); }
@@ -1039,6 +1075,7 @@
   }
   function saveRoom(room) {
     localStorage.setItem(ROOM_PREFIX + room.id, JSON.stringify(room));
+    fbSet('rooms/' + room.id, room);
   }
   function getMsgs(id) {
     try { return JSON.parse(localStorage.getItem(MSGS_PREFIX + id)) || []; }
@@ -1046,6 +1083,7 @@
   }
   function saveMsgs(id, msgs) {
     localStorage.setItem(MSGS_PREFIX + id, JSON.stringify(msgs));
+    fbSet('msgs/' + id, msgs);
   }
   function getSummary(id) {
     try { return JSON.parse(localStorage.getItem(SUMMARY_PREFIX + id)) || {}; }
@@ -1054,6 +1092,7 @@
   function saveSummary(id, patch) {
     const next = Object.assign({}, getSummary(id), patch);
     localStorage.setItem(SUMMARY_PREFIX + id, JSON.stringify(next));
+    fbSet('summaries/' + id, next);
     return next;
   }
   function getTemplates() {
@@ -1062,6 +1101,7 @@
   }
   function saveTemplates(list) {
     localStorage.setItem(TPL_KEY, JSON.stringify(list));
+    fbSet('templates', list);
   }
 
   let currentFilter = 'active';
@@ -2878,6 +2918,10 @@
           saveRoomIds(ids);
           localStorage.removeItem(ROOM_PREFIX + existingRoom.id);
           localStorage.removeItem(MSGS_PREFIX + existingRoom.id);
+          localStorage.removeItem(SUMMARY_PREFIX + existingRoom.id);
+          fbRemove('rooms/' + existingRoom.id);
+          fbRemove('msgs/' + existingRoom.id);
+          fbRemove('summaries/' + existingRoom.id);
           if (activeRoomId === existingRoom.id) {
             activeRoomId = null;
             sessionStorage.removeItem(ACTIVE_ROOM_SESSION_KEY);
@@ -3158,6 +3202,86 @@
   } else {
     renderTemplates();
   }
+  // Realtime Firebase listener
+  if (fbDb) {
+    fbDb.ref(FB_ROOT).on('value', (snap) => {
+      const data = snap.val();
+      if (!data) {
+        // First time: push local seed data to remote DB
+        const initIds = getRoomIds();
+        const initRooms = {};
+        const initMsgs = {};
+        const initSums = {};
+        initIds.forEach(id => {
+          const r = getRoom(id);
+          if (r) initRooms[id] = r;
+          initMsgs[id] = getMsgs(id);
+          const s = getSummary(id);
+          if (s && Object.keys(s).length) initSums[id] = s;
+        });
+        fbDb.ref(FB_ROOT).set({
+          roomIds: initIds,
+          rooms: initRooms,
+          msgs: initMsgs,
+          summaries: initSums,
+          templates: getTemplates()
+        }).catch(err => console.warn('FB seed err:', err));
+        return;
+      }
+
+      fbSuppressEcho = true;
+      try {
+        const remoteIds = Array.isArray(data.roomIds)
+          ? data.roomIds.filter(Boolean)
+          : (data.roomIds && typeof data.roomIds === 'object' ? Object.values(data.roomIds).filter(Boolean) : []);
+        localStorage.setItem(ROOMS_INDEX_KEY, JSON.stringify(remoteIds));
+
+        if (data.rooms && typeof data.rooms === 'object') {
+          Object.keys(data.rooms).forEach(id => {
+            if (data.rooms[id]) {
+              localStorage.setItem(ROOM_PREFIX + id, JSON.stringify(data.rooms[id]));
+            }
+          });
+        }
+        if (data.msgs && typeof data.msgs === 'object') {
+          Object.keys(data.msgs).forEach(id => {
+            const raw = data.msgs[id];
+            const arr = Array.isArray(raw) ? raw.filter(Boolean) : (raw && typeof raw === 'object' ? Object.values(raw).filter(Boolean) : []);
+            localStorage.setItem(MSGS_PREFIX + id, JSON.stringify(arr));
+          });
+        }
+        if (data.summaries && typeof data.summaries === 'object') {
+          Object.keys(data.summaries).forEach(id => {
+            if (data.summaries[id]) {
+              localStorage.setItem(SUMMARY_PREFIX + id, JSON.stringify(data.summaries[id]));
+            }
+          });
+        }
+        if (data.templates) {
+          const tplArr = Array.isArray(data.templates)
+            ? data.templates.filter(Boolean)
+            : (typeof data.templates === 'object' ? Object.values(data.templates).filter(Boolean) : []);
+          if (tplArr.length) localStorage.setItem(TPL_KEY, JSON.stringify(tplArr));
+        }
+      } finally {
+        fbSuppressEcho = false;
+      }
+
+      const wasNearBottom = (chatScrollEl.scrollHeight - chatScrollEl.scrollTop - chatScrollEl.clientHeight) < 120;
+      renderRooms();
+      if (activeRoomId && !getRoom(activeRoomId)) {
+        activeRoomId = null;
+        sessionStorage.removeItem(ACTIVE_ROOM_SESSION_KEY);
+        appEl.classList.remove('in-chat');
+      }
+      renderChat();
+      renderTemplates();
+      if (wasNearBottom) {
+        chatScrollEl.scrollTop = chatScrollEl.scrollHeight;
+      }
+    }, (err) => console.warn('FB listen err:', err));
+  }
+
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
